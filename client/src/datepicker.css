@@ -1,0 +1,240 @@
+/* "Start date ~ End date" field and its two-month calendar. */
+
+.date-range input {
+  cursor: pointer;
+}
+
+.date-range.open {
+  border-color: #3d8ee8;
+}
+
+.date-clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #c9ccd6;
+  color: #fff;
+  cursor: pointer;
+}
+
+.date-clear:hover {
+  background: #9ca1b2;
+}
+
+.dr-panel {
+  position: fixed;
+  z-index: 90;
+  width: 696px;
+  max-width: calc(100vw - 12px);
+  border: 1px solid #e6e8ee;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(20, 24, 46, 0.16);
+  color: #2b2f3a;
+  font-family: inherit;
+}
+
+/* the field, repeated at the top of the calendar */
+.dr-top {
+  display: flex;
+  align-items: center;
+  height: 43px;
+  padding: 0 13px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.dr-top input {
+  flex: 0 0 196px;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #2b2f3a;
+  font: inherit;
+  font-size: 15px;
+}
+
+.dr-top input:last-child {
+  flex: 1;
+}
+
+.dr-top input::placeholder {
+  color: #c2c5cf;
+}
+
+.dr-top .tilde {
+  flex: 0 0 26px;
+  color: #8a8fa0;
+}
+
+.dr-nav {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  height: 50px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.dr-nav b {
+  color: #1f2433;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.dr-arrows {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dr-arrows:first-child {
+  left: 8px;
+}
+
+.dr-arrows:last-child {
+  right: 8px;
+}
+
+.dr-arrows button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #b9bcc8;
+  cursor: pointer;
+}
+
+.dr-arrows button:hover {
+  background: #f2f3f7;
+  color: #3a3f55;
+}
+
+.dr-months {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding-bottom: 8px;
+}
+
+.dr-month {
+  padding: 0 16px;
+}
+
+.dr-week,
+.dr-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.dr-week {
+  align-items: center;
+  height: 42px;
+  color: #3a3f55;
+  font-size: 15px;
+  text-align: center;
+}
+
+.dr-day {
+  display: grid;
+  place-items: center;
+  height: 37px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2b2f3a;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.dr-day span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+}
+
+.dr-day.out {
+  color: #c3c6d0;
+  cursor: default;
+}
+
+.dr-day:not(.out):hover span {
+  background: #f2f3f7;
+}
+
+.dr-day.today span {
+  border-color: #1890ff;
+  color: #1890ff;
+  font-weight: 600;
+}
+
+.dr-day.inside {
+  background: #e6f4ff;
+}
+
+.dr-day.first {
+  background: linear-gradient(to right, transparent 50%, #e6f4ff 50%);
+}
+
+.dr-day.last {
+  background: linear-gradient(to left, transparent 50%, #e6f4ff 50%);
+}
+
+.dr-day.first.last {
+  background: none;
+}
+
+.dr-day.edge span,
+.dr-day.edge:hover span {
+  border-color: #1890ff;
+  background: #1890ff;
+  color: #fff;
+  font-weight: 600;
+}
+
+.dr-day:focus-visible {
+  outline: none;
+}
+
+.dr-day:focus-visible span {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #3f5af0;
+}
+
+/* Narrow screens: one month. */
+@media (max-width: 760px) {
+  .dr-panel {
+    width: 348px;
+  }
+
+  .dr-months,
+  .dr-nav {
+    grid-template-columns: 1fr;
+  }
+
+  .dr-month:nth-child(2),
+  .dr-title2 {
+    display: none;
+  }
+}
+
+.dr-top input.bad {
+  color: #d1242f;
+  text-decoration: underline wavy #d1242f;
+  text-underline-offset: 3px;
+}
