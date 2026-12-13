@@ -111,7 +111,19 @@ export const getWhatsAppLatest = () => api('/whatsapp/latest');
 export const getCustomerHistory = (party) => api(`/customers/history?party=${encodeURIComponent(party)}`);
 export const addFollowUp = (task) => api('/followups', { method: 'POST', body: task });
 export const getCustomerProfile = (party) => api(`/customers/profile?party=${encodeURIComponent(party)}`);
+/**
+ * Saves a customer's contacts, payment term and reminder settings. Contacts and the payment term are also written to the
+ * customer's ledger in TallyPrime; the answer's `tally` is { state: 'sent' | 'pending' | 'error' | 'unchanged' | 'none' | 'off', error }.
+ */
 export const saveCustomerProfile = (party, profile) => api('/customers/profile', { method: 'PUT', body: { party, ...profile } });
+
+/** What to add to "saved" after saving details that also go to TallyPrime: [text, tone]. */
+export function tallyOutcome(tally) {
+  if (tally?.state === 'sent') return [' and updated in TallyPrime', 'green'];
+  if (tally?.state === 'pending') return ['. TallyPrime could not be reached, so it will be sent when it is back', 'red'];
+  if (tally?.state === 'error') return [`, but TallyPrime did not accept it: ${tally.error}`, 'red'];
+  return ['', 'green'];
+}
 
 // ------------------------------------------------- messaging helpers
 

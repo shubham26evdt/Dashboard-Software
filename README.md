@@ -98,7 +98,7 @@ To restore the original books:
 curl -X POST http://localhost:9000/__mock/reset
 ```
 
-`GET http://localhost:9000/__mock/state` shows the mock's current totals and how many vouchers, ledgers and stock items were imported.
+`GET http://localhost:9000/__mock/state` shows the mock's current totals and how many vouchers, ledgers and stock items were imported, and `GET http://localhost:9000/__mock/imported` lists everything it was sent (vouchers with their ledger and stock lines, ledgers, stock items and the contact details set on ledgers).
 
 The mock accepts what the dashboard sends (see [Writing to TallyPrime](#writing-to-tallyprime)) and keeps it in `data/mock-tally-state.json`, so restarting it does not make TallyPrime forget. `/__mock/reset` also clears the imports. The `/__mock/invoice` and `/__mock/receipt` helpers above change the books only until the next import rebuilds them.
 
@@ -318,6 +318,7 @@ The sync works both ways. What TallyPrime holds is read into the dashboard every
 | Ledger | A ledger master: group, GSTIN, phone and opening balance (bill-wise for debtors and creditors) |
 | Stock Item | A stock item master with its opening quantity, rate and value. Its unit and stock group are created first if they are missing. The GST rate is only sent with `TALLY_POST_GST=on` |
 | Bank statements | One **Receipt**, **Payment** or **Contra** voucher per transaction, when the statement is approved (see *Bank statements* below) |
+| Customer contacts and payment term | Saved in *Set Contact Details* or *Advanced settings*: written onto the customer's **ledger** as its email, CC emails, mobile and second phone number (the primary contact first) and its default credit period. Only contacts someone saved are sent, never the invented demo ones, and nothing is ever blanked in TallyPrime. The same retry and *N to send* handling as entries applies |
 
 **What an entry says about itself**
 
@@ -339,9 +340,17 @@ The sync works both ways. What TallyPrime holds is read into the dashboard every
 - Customers, suppliers and the ledgers you type in contra or journal entries **must already exist in TallyPrime**. They are never created for you, so a typo cannot add a ledger to the books. Create the ledger first (Create Entries > Ledger). The Sales, Purchase, Sales Returns and Purchase Returns ledgers the simple entries post against *are* created when they are missing (names below).
 - A send whose answer never arrived is looked up in TallyPrime before it is tried again, so it is not created twice.
 - Sending is one entry at a time. A refused entry never blocks the others.
-- **Not sent, because TallyPrime has no place for them:** reminders, follow-ups, CRM stages, account managers and customer contacts stay in the dashboard.
+- **Not sent, because TallyPrime has no place for them:** reminders, follow-ups, CRM stages, account managers and the automatic-reminder settings stay in the dashboard.
 
-**Before you point this at a real company.** This has only been run against the built-in mock, which checks imports the way TallyPrime does (balanced vouchers, ledgers that exist, no duplicate numbers). Try it on a test company or a backup first. TallyPrime writes what it rejected to `Tally.imp` in its folder. Pieces that follow TallyPrime's documentation but are untested against a real one: cancelling a voucher, deleting a master, the stock vouchers (orders, notes, stock journal), bank allocations on receipts, and the GST rate on stock items. Reading bank statements was tested on files made to look like HDFC, ICICI and SBI exports (.xls, .xlsx and .csv), not on real ones: check the first upload from each bank before posting it.
+**Before you point this at a real company.** Everything above has been run against the built-in mock, which checks imports the way TallyPrime does (balanced vouchers, ledgers that exist, no duplicate numbers), not against a real TallyPrime. **Run the self-check on a test company or a backup first**:
+
+```bash
+npm run verify-tally -- --company "Name of the open test company"
+```
+
+It uses the same code the dashboard writes with, against the TallyPrime in `TALLY_URL`. It creates a few records named `ZZ Verify ...` and one voucher of every kind the dashboard sends, reads each back from TallyPrime, changes it, cancels it and deletes the records again, and prints PASS or FAIL for each step with TallyPrime's own message. It refuses to run unless `--company` names the open company exactly, and it leaves the Sales, Purchase, Sales Returns and Purchase Returns ledgers in place if it had to create them. `--date YYYY-MM-DD` sets the voucher date (it must be inside the company's books) and `--keep` leaves the test records for you to look at. TallyPrime writes what it rejected to `Tally.imp` in its folder.
+
+Pieces that follow TallyPrime's documentation but are untested against a real one, and are exactly what the self-check settles: cancelling a voucher, deleting a master, the stock vouchers (orders, notes, stock journal; the company needs order processing and delivery / receipt notes switched on in TallyPrime's features), bank allocations on receipts, the GST rate on stock items, and the credit-period tag used for a customer's payment term (the email and mobile tags are documented; the self-check prints whether the credit period reads back). Reading bank statements was tested on files made to look like HDFC, ICICI and SBI exports (.xls, .xlsx and .csv), not on real ones: check the first upload from each bank before posting it.
 
 ## Tally data sources
 
@@ -395,7 +404,7 @@ Tally signs debit balances as negative. The parser accepts dates as `1-Apr-25`, 
 | `POST /api/followups` | Add a task `{ party, dueDate, note, ptpAmount? }`. The date cannot be in the past and the details are required. Returns 201 |
 | `GET /api/invoices/detail?number=` | One invoice for the viewer: `{ invoice, company, detail }`, where detail holds the buyer, items and taxes from Tally. 404 if the number is unknown |
 | `GET /api/customers/profile?party=` | Saved contacts, reminder schedule, payment term and account manager for a customer, plus the allowed values |
-| `PUT /api/customers/profile` | Save any of `{ party, contacts: [{ email, phone, whatsapp, primary }], autoReminder, reminderType, reminderEvery, reminderDays, paymentTermDays, manager }`. Phone numbers are 10 digits; exactly one contact is primary. `reminderType` is `frequency` (every `reminderEvery` days) or `datewise` (on each of `reminderDays`, 1-365, days after the invoice date). Datewise needs at least one day. 400 otherwise |
+| `PUT /api/customers/profile` | Save any of `{ party, contacts: [{ email, phone, whatsapp, primary }], autoReminder, reminderType, reminderEvery, reminderDays, paymentTermDays, manager }`. Phone numbers are 10 digits; exactly one contact is primary. `reminderType` is `frequency` (every `reminderEvery` days) or `datewise` (on each of `reminderDays`, 1-365, days after the invoice date). Datewise needs at least one day. 400 otherwise. Contacts and `paymentTermDays` are also written to the customer's ledger in TallyPrime; the answer carries `tally`: `{ state: "sent" \| "unchanged" \| "none" \| "pending" \| "error" \| "off", error }` |
 | `GET /api/customers/missing-contacts` | Customers with no saved email or no phone/WhatsApp number: `{ count, customers: [{ party, missing }] }` |
 | `POST /api/settings` | Turn auto-reminders on or off: `{ autoReminders: true }` or `false` |
 | `GET /api/reminders` | Communication log and this month's reminder count |
@@ -418,7 +427,7 @@ mock-tally/   server.js (HTTP + XML protocol), data.js (seeded demo books), impo
 mock-whatsapp/ server.js (simulated WhatsApp Business API that sends signed delivery receipts)
               (mock-tally also has demo helpers: POST /__mock/invoice books a new invoice, /__mock/receipt a payment, /__mock/reset restores the books)
 server/       index.js (routes, SSE), config.js
-  tally/      requests.js (XML envelopes), client.js (HTTP + parsing, imports), parse.js, post.js (entries -> vouchers and masters, and sending them)
+  tally/      requests.js (XML envelopes), client.js (HTTP + parsing, imports), parse.js, post.js (entries, bank lines and customer details -> vouchers and masters, and sending them)
   services/   sync.js (polling, snapshot, events), metrics.js (dashboard maths), insights.js (dashboard sections below the priorities),
               views.js (Collection Center, Invoices, Receipts and Ledgers data),
               entries.js (Create Entries: what each kind may hold, checking what the browser sends, the lists the forms suggest),
@@ -428,7 +437,7 @@ server/       index.js (routes, SSE), config.js
               autoReminders.js (the automatic payment reminders: dates, scheduler, sending)
   store/      db.js (follow-ups, communication log, contacts, CRM stages, settings, snapshots), pg.js (Postgres connection and tables),
               bank.js (the transactions of bank statements and the payee rules; the sample statements' transactions)
-scripts/      dev-db.js (development Postgres for `npm run dev`), run-all.js (database + dashboard in one process, for the installed app), setup.js (the installer's wizard)
+scripts/      verify-tally.js (`npm run verify-tally`: checks every kind of write against a test company in TallyPrime), dev-db.js (development Postgres for `npm run dev`), run-all.js (database + dashboard in one process, for the installed app), setup.js (the installer's wizard)
 installer/    build.mjs (`npm run installer`), SetupStub.cs (the Setup.exe), Install.bat, win/ (start, stop, open, uninstall scripts and the client's readme)
 client/src/   App.jsx, lib.js (API, formatting, live data, router, CSV export), exportFiles.js (Excel .xlsx and print-to-PDF exports)
               styles.css, collections.css, sales.css, modals.css, topbar.css, ticks.css, advanced.css, datepicker.css, stock.css, bank.css

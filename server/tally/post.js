@@ -589,6 +589,29 @@ export async function sendBankLine(line, deps, { fresh = false } = {}) {
   return { tallyId, ledger: counter.name, number, type, bankLedger: bank.name };
 }
 
+// ------------------------------------------------------- customer details
+
+/**
+ * Writes a customer's contact details and default credit period onto the customer's ledger (an Alter that only names
+ * the fields it sets, so everything else on the ledger stays). Only what is given is sent: nothing is ever blanked.
+ * `details`: { email, emailCc, mobile, phone, creditDays }
+ */
+export async function sendCustomerDetails(party, details) {
+  assertName(party, 'The customer name');
+  if (!(await ledgerExists(party))) {
+    throw new PostError(`Customer "${party}" is not in TallyPrime, so there is no ledger to put the details on.`);
+  }
+  const xml =
+    `<LEDGER NAME="${attr(party)}" ACTION="Alter">` +
+    (details.email ? tag('EMAIL', details.email) : '') +
+    (details.emailCc ? tag('EMAILCC', details.emailCc) : '') +
+    (details.mobile ? tag('LEDGERMOBILE', details.mobile) : '') +
+    (details.phone ? tag('LEDGERPHONE', details.phone) : '') +
+    (details.creditDays ? tag('BILLCREDITPERIOD', `${details.creditDays} Days`) : '') +
+    '</LEDGER>';
+  await importIt(importMastersRequest(xml, company()));
+}
+
 // ------------------------------------------------------------------ the API
 
 /**

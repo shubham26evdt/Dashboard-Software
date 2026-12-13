@@ -14,7 +14,7 @@
 //   GET  /__mock/state                       totals, for debugging
 
 import http from 'node:http';
-import { applyState, handleImport, importedCounts, loadState, resetState } from './imports.js';
+import { applyState, handleImport, importedCounts, importedState, loadState, resetState } from './imports.js';
 import {
   COMPANY_INFO,
   COMPANY_NAME,
@@ -134,6 +134,13 @@ function groupCollection(request, b) {
   );
 }
 
+/** The contact details and credit period an import set on a ledger, in the tags TallyPrime uses. */
+function ledgerContact(edit) {
+  if (!edit) return '';
+  const line = (name, value, type = 'String') => (value ? `     <${name} TYPE="${type}">${esc(value)}</${name}>\r\n` : '');
+  return line('EMAIL', edit.email) + line('EMAILCC', edit.emailCc) + line('LEDGERMOBILE', edit.mobile) + line('LEDGERPHONE', edit.phone) + line('BILLCREDITPERIOD', edit.creditPeriod, 'Time');
+}
+
 function ledgerCollection(request, b) {
   // Party ledgers when the TDL filter asks for debtors/creditors, else every ledger (optionally one name or group).
   const parties = /GroupSundryDebtors|GroupSundryCreditors/i.test(request);
@@ -149,6 +156,7 @@ function ledgerCollection(request, b) {
         `     <PARENT TYPE="String">${esc(l.parent)}</PARENT>\r\n` +
         `     <CLOSINGBALANCE TYPE="Amount">${amt(l.closing)}</CLOSINGBALANCE>\r\n` +
         (l.primary ? `     <DASHPRIMARY TYPE="String">${esc(l.primary)}</DASHPRIMARY>\r\n` : '') +
+        ledgerContact(b.imports?.ledgerEdits?.[l.name]) +
         '    </LEDGER>\r\n',
     ),
   );
@@ -459,6 +467,10 @@ const server = http.createServer(async (req, res) => {
       books = freshBooks();
       console.log('[mock-tally] books reset');
       return sendJson(res, 200, { ok: true, books: summary(books) });
+    }
+
+    if (req.method === 'GET' && pathname === '/__mock/imported') {
+      return sendJson(res, 200, importedState());
     }
 
     if (req.method === 'GET' && pathname === '/__mock/state') {

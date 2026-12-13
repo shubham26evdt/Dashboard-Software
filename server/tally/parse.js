@@ -166,7 +166,20 @@ export function parseVoucherLookup(envelope) {
     type: textOf(v.VOUCHERTYPENAME) || v['@VCHTYPE'] || '',
     number: textOf(v.VOUCHERNUMBER),
     date: isoDate(parseTallyDate(v.DATE)),
+    amount: Math.abs(parseAmount(v.AMOUNT)),
     cancelled: isYes(v.ISCANCELLED),
+  }));
+}
+
+/** The contact fields of ledgers, as TallyPrime reports them (empty text when it reports nothing). */
+export function parseLedgerContacts(envelope) {
+  return findAll(envelope, 'LEDGER').map((l) => ({
+    name: l['@NAME'] ?? textOf(l.NAME),
+    email: textOf(l.EMAIL),
+    emailCc: textOf(l.EMAILCC),
+    mobile: textOf(l.LEDGERMOBILE),
+    phone: textOf(l.LEDGERPHONE),
+    creditPeriod: textOf(l.BILLCREDITPERIOD),
   }));
 }
 

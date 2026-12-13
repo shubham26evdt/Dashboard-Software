@@ -13,7 +13,7 @@ import { addDays, allLedgers, groupBalances, stockSummary } from './data.js';
 
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'mock-tally-state.json');
 
-const empty = () => ({ nextId: 1000, vouchers: [], ledgers: [], stockItems: [], units: [], stockGroups: [] });
+const empty = () => ({ nextId: 1000, vouchers: [], ledgers: [], stockItems: [], units: [], stockGroups: [], ledgerEdits: {} });
 let state = empty();
 
 export function loadState() {
@@ -39,6 +39,21 @@ export const importedCounts = () => ({
   vouchers: state.vouchers.length,
   ledgers: state.ledgers.length,
   stockItems: state.stockItems.length,
+});
+
+/** Everything that was imported, for inspecting what TallyPrime was sent (a demo helper, not part of Tally). */
+export const importedState = () => ({
+  vouchers: state.vouchers.map((v) => ({
+    id: v.id, type: v.type, number: v.number, date: v.date, party: v.party, cancelled: v.cancelled, narration: v.narration,
+    amount: Math.round(v.entries.filter((e) => e.amount > 0).reduce((s, e) => s + e.amount, 0) * 100) / 100 || Math.round(v.inventory.filter((l) => l.dir !== 'in').reduce((s, l) => s + Math.abs(l.amount), 0) * 100) / 100,
+    ledgers: v.entries.map((e) => [e.ledger, e.amount, ...e.allocations.map((a) => `${a.type}:${a.ref}:${a.amount}`)]),
+    items: v.inventory.map((l) => [l.name, l.dir, l.qty, l.amount]),
+  })),
+  ledgers: state.ledgers,
+  stockItems: state.stockItems,
+  units: state.units.map((u) => u.name),
+  stockGroups: state.stockGroups.map((g) => g.name),
+  ledgerEdits: state.ledgerEdits,
 });
 
 // ------------------------------------------------------------------ parsing
@@ -115,9 +130,19 @@ function importLedger(books, item, action, out) {
   }
 
   const existing = state.ledgers.find((l) => same(l.name, target));
+
+  // An alter that only sets contact details or the credit period works on any ledger, the demo company's own too.
+  const contact = { email: item.EMAIL, emailCc: item.EMAILCC, mobile: item.LEDGERMOBILE, phone: item.LEDGERPHONE, creditPeriod: item.BILLCREDITPERIOD };
+  const given = Object.entries(contact).filter(([, v]) => v !== undefined);
+  if (/^alter$/i.test(action) && given.length && !parent && !item.OPENINGBALANCE && !arr(item['NAME.LIST']).length) {
+    if (!existing && !hasLedger(books, target)) return out.error(`Ledger '${target}' does not exist!`);
+    const key = (existing?.name ?? allLedgers(books).find((l) => same(l.name, target)).name);
+    state.ledgerEdits[key] = { ...(state.ledgerEdits[key] ?? {}), ...Object.fromEntries(given.map(([k, v]) => [k, txt(v)])) };
+    return out.altered();
+  }
   if (/^delete$/i.test(action)) {
     if (!existing) return out.error(hasLedger(books, target) ? `Ledger '${target}' is part of the demo books and cannot be deleted here` : `Ledger '${target}' does not exist!`);
-    if (state.vouchers.some((v) => v.entries.some((e) => same(e.ledger, existing.name)))) return out.error(`Ledger '${target}' cannot be deleted: it is used in vouchers`);
+    if (state.vouchers.some((v) => !v.cancelled && v.entries.some((e) => same(e.ledger, existing.name)))) return out.error(`Ledger '${target}' cannot be deleted: it is used in vouchers`);
     state.ledgers = state.ledgers.filter((l) => l !== existing);
     return out.deleted();
   }
@@ -155,7 +180,7 @@ function importStockItem(books, item, action, out) {
   const existing = state.stockItems.find((s) => same(s.name, target));
   if (/^delete$/i.test(action)) {
     if (!existing) return out.error(`Stock item '${target}' does not exist!`);
-    if (state.vouchers.some((v) => v.inventory.some((l) => same(l.name, existing.name)))) return out.error(`Stock item '${target}' cannot be deleted: it is used in vouchers`);
+    if (state.vouchers.some((v) => !v.cancelled && v.inventory.some((l) => same(l.name, existing.name)))) return out.error(`Stock item '${target}' cannot be deleted: it is used in vouchers`);
     state.stockItems = state.stockItems.filter((s) => s !== existing);
     return out.deleted();
   }
@@ -170,7 +195,15 @@ function importStockItem(books, item, action, out) {
 
 function importSimple(list, key, item, action, out, label, parentCheck) {
   const name = nameOf(item) || txt(item['@NAME']).trim();
-  if (!/^create$/i.test(action)) return out.error(`${label} '${name}' can only be created here`);
+  if (/^delete$/i.test(action)) {
+    // Only what an import created can be deleted again.
+    const at = state[key].findIndex((x) => same(x.name, name));
+    if (at < 0) return out.error(`${label} '${name}' does not exist or is part of the demo books`);
+    if (key === 'stockGroups' && state.stockItems.some((s) => same(s.group, name))) return out.error(`${label} '${name}' cannot be deleted: stock items are under it`);
+    state[key].splice(at, 1);
+    return out.deleted();
+  }
+  if (!/^create$/i.test(action)) return out.error(`${label} '${name}' can only be created or deleted here`);
   if (!name) return out.error(`${label} name is required`);
   if (parentCheck && !parentCheck(item)) return;
   if (list().some((x) => same(x.name, name))) return out.error(`${label} '${name}' already exists!`);
@@ -346,6 +379,7 @@ export function applyState(books) {
     units: state.units.map((u) => u.name),
     stockGroups: state.stockGroups.map((g) => g.name),
     stockMoves: new Map(),
+    ledgerEdits: { ...state.ledgerEdits },
   };
   const parents = new Map(allLedgers(books).map((l) => [l.name.toLowerCase(), l.parent]));
   const bankOrCash = (name) => parents.get(String(name).toLowerCase());

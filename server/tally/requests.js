@@ -196,6 +196,16 @@ export const requests = {
       formulae: { DashIsUnder: `$Parent = "${formulaText(group)}"` },
     }),
 
+  // The contact details and credit period of one ledger (used to check what writing them did).
+  ledgerContact: (name, opts) =>
+    collectionRequest('DashLedgerContact', {
+      ...opts,
+      type: 'Ledger',
+      fetch: ['Name', 'Parent', 'Email', 'EmailCC', 'LedgerMobile', 'LedgerPhone', 'BillCreditPeriod'],
+      filters: ['DashIsName'],
+      formulae: { DashIsName: `$Name = "${formulaText(name)}"` },
+    }),
+
   // Every ledger name, for the suggestions in the entry forms.
   ledgerNames: (opts) => collectionRequest('DashLedgerNames', { ...opts, type: 'Ledger', fetch: ['Name', 'Parent'] }),
 
@@ -230,7 +240,7 @@ export const requests = {
     collectionRequest('DashVoucherByNumber', {
       ...opts,
       type: 'Voucher',
-      fetch: ['Date', 'VoucherTypeName', 'VoucherNumber', 'IsCancelled'],
+      fetch: ['Date', 'VoucherTypeName', 'VoucherNumber', 'Amount', 'IsCancelled'],
       filters: ['DashIsThisVoucher'],
       formulae: { DashIsThisVoucher: `$VoucherNumber = "${formulaText(number)}" AND $VoucherTypeName = "${formulaText(type)}"` },
       vars: { SVFROMDATE: tallyDateParam(from), SVTODATE: tallyDateParam(to) },

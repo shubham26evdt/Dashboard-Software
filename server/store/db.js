@@ -209,12 +209,13 @@ const insertReminders = (client, list) =>
 const upsertCustomer = (client, party, c) =>
   client.query(
     `INSERT INTO customers (party, stage, manager, contacts, auto_reminder, reminder_every, payment_term_days,
-                            reminder_type, reminder_days, auto_reminder_since)
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10::date)
+                            reminder_type, reminder_days, auto_reminder_since, tally_state, tally_error, tally_hash)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10::date, $11, $12, $13)
      ON CONFLICT (party) DO UPDATE SET stage = EXCLUDED.stage, manager = EXCLUDED.manager, contacts = EXCLUDED.contacts,
        auto_reminder = EXCLUDED.auto_reminder, reminder_every = EXCLUDED.reminder_every,
        payment_term_days = EXCLUDED.payment_term_days, reminder_type = EXCLUDED.reminder_type,
-       reminder_days = EXCLUDED.reminder_days, auto_reminder_since = EXCLUDED.auto_reminder_since`,
+       reminder_days = EXCLUDED.reminder_days, auto_reminder_since = EXCLUDED.auto_reminder_since,
+       tally_state = EXCLUDED.tally_state, tally_error = EXCLUDED.tally_error, tally_hash = EXCLUDED.tally_hash`,
     [
       party,
       c.stage ?? null,
@@ -226,6 +227,9 @@ const upsertCustomer = (client, party, c) =>
       c.reminderType ?? null,
       c.reminderDays ? JSON.stringify(c.reminderDays) : null,
       c.autoReminderSince ?? null,
+      c.tallyState ?? null,
+      c.tallyError ?? null,
+      c.tallyHash ?? null,
     ],
   );
 
@@ -436,6 +440,9 @@ async function readAll() {
           reminderType: r.reminder_type,
           reminderDays: r.reminder_days,
           autoReminderSince: r.auto_reminder_since,
+          tallyState: r.tally_state,
+          tallyError: r.tally_error,
+          tallyHash: r.tally_hash,
         }),
       ]),
     ),
@@ -961,6 +968,8 @@ export function autoReminderSettings(party) {
 export async function saveCustomerProfile(party, body = {}) {
   const next = { ...(db.customers[party] ?? {}) };
   if (body.contacts !== undefined) next.contacts = cleanContacts(body.contacts);
+  // Contacts and the payment term are kept on the customer's ledger in TallyPrime too: mark them to be sent.
+  const sendsToTally = body.contacts !== undefined || body.paymentTermDays !== undefined;
   if (body.autoReminder !== undefined) {
     next.autoReminder = Boolean(body.autoReminder);
     // Switched on now (or never dated before): the day it starts. Switched off: no start day.
@@ -988,9 +997,34 @@ export async function saveCustomerProfile(party, body = {}) {
   // The combination has to make sense, whichever fields were sent.
   const after = { ...customerProfile(party), ...next };
   if (after.autoReminder && after.reminderType === 'datewise' && !after.reminderDays.length) throw new InvalidInput('Add at least one reminder day');
+  if (sendsToTally) next.tallyState = 'pending';
   await transaction((client) => upsertCustomer(client, party, next));
   db.customers[party] = next;
   return customerProfile(party);
+}
+
+/**
+ * What the dashboard really holds for a customer and would write to TallyPrime: only contacts someone saved (never
+ * the invented demo ones) and the payment term. Plus how the last send went.
+ */
+export function customerForTally(party) {
+  const c = db.customers[party] ?? {};
+  return { contacts: c.contacts ?? [], paymentTermDays: c.paymentTermDays ?? null, tallyState: c.tallyState ?? null, tallyError: c.tallyError ?? '', tallyHash: c.tallyHash ?? null };
+}
+
+/** Customers whose contacts or payment term are not in TallyPrime yet ('pending') or were refused ('error'). */
+export function customersToSend() {
+  return Object.entries(db.customers)
+    .filter(([, c]) => c.tallyState === 'pending' || c.tallyState === 'error')
+    .map(([party, c]) => ({ party, state: c.tallyState, error: c.tallyError ?? '' }));
+}
+
+/** Records how sending a customer's details to TallyPrime went. */
+export async function setCustomerTally(party, { state, error = '', hash }) {
+  const next = { ...(db.customers[party] ?? {}), tallyState: state, tallyError: error };
+  if (hash !== undefined) next.tallyHash = hash;
+  await transaction((client) => upsertCustomer(client, party, next));
+  db.customers[party] = next;
 }
 
 // --------------------------------------------------------------- settings

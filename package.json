@@ -17,7 +17,8 @@
     "start": "vite build && node server/index.js",
     "mock-whatsapp": "node mock-whatsapp/server.js",
     "installer": "node installer/build.mjs",
-    "share": "node scripts/share.js"
+    "share": "node scripts/share.js",
+    "verify-tally": "node scripts/verify-tally.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

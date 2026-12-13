@@ -9,6 +9,7 @@ import {
   getInvoiceDetail,
   saveCustomerProfile,
   sendReminder,
+  tallyOutcome,
   smsSegments,
   useWhatsAppInfo,
   whatsappWebUrl,
@@ -388,8 +389,9 @@ export function ContactsModal({ party, onClose, onSaved }) {
     const next = await saveCustomerProfile(party, draft);
     setSettings(settingsOf(next));
     setAdvanced(false);
-    setAdvancedSaved(true);
-    setTimeout(() => setAdvancedSaved(false), 4000);
+    const [note] = tallyOutcome(next.tally);
+    setAdvancedSaved(next.tally?.state === 'none' || !note ? true : `Saved${note}.`);
+    setTimeout(() => setAdvancedSaved(false), 6000);
   }
 
   function submitContact() {
@@ -436,8 +438,9 @@ export function ContactsModal({ party, onClose, onSaved }) {
     try {
       // Only the contacts: reminder settings are saved by "Save settings" in Advanced settings, so that
       // nothing is switched on just because a customer's contacts were saved.
-      await saveCustomerProfile(party, { contacts });
-      onSaved?.(`Contacts saved for ${party}`);
+      const saved = await saveCustomerProfile(party, { contacts });
+      const [note, tone] = tallyOutcome(saved.tally);
+      onSaved?.(`Contacts saved for ${party}${note}`, tone);
       onClose();
     } catch (err) {
       setSaveError(err.message);
@@ -570,7 +573,7 @@ export function ContactsModal({ party, onClose, onSaved }) {
                 <p>{reminderLine(settings)}</p>
                 <small>
                   Payment term: {settings.paymentTermDays ? `${settings.paymentTermDays} days` : 'not set'}. Account manager: {settings.manager}.
-                  {advancedSaved && <span className="reminder-saved"> Saved.</span>}
+                  {advancedSaved && <span className="reminder-saved"> {advancedSaved === true ? 'Saved.' : advancedSaved}</span>}
                 </small>
               </div>
               <button type="button" className="btn-cancel small" onClick={() => setAdvanced(true)}>

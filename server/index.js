@@ -29,7 +29,7 @@ import {
   updateSettings,
 } from './store/db.js';
 import { KINDS, cleanEntry, entryOptions, newEntry } from './services/entries.js';
-import { outboxEvents, outboxStatus, removeEntryEverywhere, sendEntryNow, sendPending } from './services/outbox.js';
+import { outboxEvents, outboxStatus, removeEntryEverywhere, sendCustomerNow, sendEntryNow, sendPending } from './services/outbox.js';
 import { listLedgerNames } from './tally/post.js';
 import { importStatement, postStatement, saveChoices, statementView } from './services/bankStatements.js';
 import { lineCounts } from './store/bank.js';
@@ -184,8 +184,11 @@ app.put('/api/customers/profile', route(async (req, res) => {
   const { party, ...changes } = req.body ?? {};
   if (!party || typeof party !== 'string') return res.status(400).json({ error: 'party is required' });
   const profile = await saveCustomerProfile(party, changes);
+  // Contacts and the payment term go onto the customer's ledger in TallyPrime; `tally` says how that went.
+  const sends = changes.contacts !== undefined || changes.paymentTermDays !== undefined;
+  const tally = sends ? await sendCustomerNow(party) : { state: 'none', error: '' };
   broadcast('dashboard', fullStatus());
-  res.json(profile);
+  res.json({ ...profile, tally });
 }));
 
 app.post('/api/customers/update', route(async (req, res) => {

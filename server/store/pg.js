@@ -131,6 +131,12 @@ ALTER TABLE customers ADD COLUMN IF NOT EXISTS reminder_days  jsonb;
 -- The day auto-reminders were switched on for the customer in Advanced settings. Reminders are only
 -- sent for customers that have one (an "on" saved by an older version is not a decision to send).
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS auto_reminder_since date;
+-- Contacts and payment terms are also written to the customer's ledger in TallyPrime. These say how that went:
+-- state ('pending' = waiting to be sent, 'error' = TallyPrime refused, 'sent'), the reason, and a fingerprint of
+-- what was last sent so the same details are not sent again.
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS tally_state text;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS tally_error text;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS tally_hash  text;
 
 CREATE TABLE IF NOT EXISTS settings (
   key   text PRIMARY KEY,

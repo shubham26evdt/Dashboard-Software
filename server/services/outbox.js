@@ -6,6 +6,7 @@
 //   posted      TallyPrime has it (tallyId says how to find it there again).
 //   error       TallyPrime answered and refused (tallyError has its reason). Fix the entry and save it again.
 //   not_synced  Saved here, not in TallyPrime yet: it was never sent, or TallyPrime could not be reached.
+//   (A customer's saved contacts and payment term are sent to their ledger the same way, with a state of their own.)
 //   approved    The same for a purchase bill, which waits for a person to approve it first.
 //
 // An entry that could not be sent only because TallyPrime was unreachable is tried again after every
@@ -13,9 +14,10 @@
 
 import { EventEmitter } from 'node:events';
 import { config } from '../config.js';
-import { deleteEntry, getEntry, listEntries, reserveNumber, updateEntry } from '../store/db.js';
+import { createHash } from 'node:crypto';
+import { customerForTally, customersToSend, deleteEntry, getEntry, listEntries, reserveNumber, setCustomerTally, updateEntry } from '../store/db.js';
 import { dropLines, getLine, learnRule, lineCounts, linesOf, maxNumber, updateLine } from '../store/bank.js';
-import { BANK_LINE_PREFIX, VOUCHER_KINDS, forgetLedgerNames, isPostable, isRejection, removeEntry, sendBankLine, sendEntry } from '../tally/post.js';
+import { BANK_LINE_PREFIX, VOUCHER_KINDS, forgetLedgerNames, isPostable, isRejection, removeEntry, sendBankLine, sendCustomerDetails, sendEntry } from '../tally/post.js';
 import { payeeKey } from './bankMatch.js';
 import { getSnapshot, syncEvents, syncNow } from './sync.js';
 
@@ -37,12 +39,65 @@ const retryable = (e) => canSend(e) && ['not_synced', 'approved'].includes(e.sta
 export function outboxStatus() {
   if (!config.tallyWrite.enabled) return { enabled: false, waiting: 0, failed: 0 };
   const entries = listEntries();
+  const customers = customersToSend();
   return {
     enabled: true,
-    waiting: entries.filter((e) => isUnsent(e) && e.status !== 'error').length,
-    failed: entries.filter((e) => isUnsent(e) && e.status === 'error').length,
+    waiting: entries.filter((e) => isUnsent(e) && e.status !== 'error').length + customers.filter((c) => c.state === 'pending').length,
+    failed: entries.filter((e) => isUnsent(e) && e.status === 'error').length + customers.filter((c) => c.state === 'error').length,
   };
 }
+
+// ------------------------------------------------- customer contacts and terms
+
+const unique = (list) => [...new Set(list.filter(Boolean))];
+
+/** The ledger fields for a customer, from what was saved: the primary contact first. Empty fields are left out. */
+export function customerPayload(party) {
+  const { contacts, paymentTermDays } = customerForTally(party);
+  const ordered = [...contacts].sort((a, b) => Number(b.primary) - Number(a.primary));
+  const emails = unique(ordered.map((c) => c.email));
+  const numbers = unique(ordered.flatMap((c) => [c.phone, c.whatsapp]));
+  const payload = { email: emails[0], emailCc: emails.slice(1).join(', '), mobile: numbers[0], phone: numbers[1], creditDays: paymentTermDays };
+  return Object.fromEntries(Object.entries(payload).filter(([, v]) => v));
+}
+
+const fingerprintOf = (payload) => createHash('sha1').update(JSON.stringify(payload)).digest('hex').slice(0, 16);
+
+/**
+ * Writes a customer's saved contacts and payment term to their ledger in TallyPrime. Returns
+ * { state: 'sent' | 'unchanged' | 'none' | 'pending' | 'error' | 'off', error }.
+ */
+async function attemptCustomer(party) {
+  if (!config.tallyWrite.enabled) return { state: 'off', error: '' };
+  const payload = customerPayload(party);
+  if (!Object.keys(payload).length) {
+    await setCustomerTally(party, { state: 'none' });
+    return { state: 'none', error: '' };
+  }
+  const hash = fingerprintOf(payload);
+  const before = customerForTally(party);
+  if (before.tallyHash === hash && before.tallyState !== 'error') {
+    await setCustomerTally(party, { state: 'sent' });
+    return { state: 'unchanged', error: '' };
+  }
+  try {
+    await sendCustomerDetails(party, payload);
+    await setCustomerTally(party, { state: 'sent', hash });
+    console.log(`[tally] Updated the ledger of ${party} with its contact details`);
+    refreshSoon();
+    changed();
+    return { state: 'sent', error: '' };
+  } catch (err) {
+    const refused = isRejection(err);
+    await setCustomerTally(party, { state: refused ? 'error' : 'pending', error: err.message });
+    console.warn(`[tally] Could not update the ledger of ${party}: ${err.message}`);
+    changed();
+    return { state: refused ? 'error' : 'pending', error: err.message };
+  }
+}
+
+/** Sends one customer's saved contacts and payment term now. */
+export const sendCustomerNow = (party) => serial(() => attemptCustomer(party));
 
 // -------------------------------------------------------------------- sending
 
@@ -241,13 +296,22 @@ export function sendPending({ kind } = {}) {
     const todo = listEntries(kind)
       .filter(isUnsent)
       .sort((a, b) => order(a) - order(b) || a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
-    const result = { tried: todo.length, sent: 0, failed: 0, waiting: 0, firstError: '' };
+    // Customers whose contacts or payment term are waiting go with the entries (they are ledger details, so after the ledgers).
+    const customers = kind ? [] : customersToSend();
+    const result = { tried: todo.length + customers.length, sent: 0, failed: 0, waiting: 0, firstError: '' };
     for (const e of todo) {
       const after = await attempt(e.id);
       if (after?.status === 'posted') result.sent += 1;
       else if (after?.status === 'error') result.failed += 1;
       else result.waiting += 1;
       if (after?.tallyError && !result.firstError && after.status !== 'posted') result.firstError = after.tallyError;
+    }
+    for (const c of customers) {
+      const after = await attemptCustomer(c.party);
+      if (after.state === 'sent' || after.state === 'unchanged' || after.state === 'none') result.sent += 1;
+      else if (after.state === 'error') result.failed += 1;
+      else result.waiting += 1;
+      if (after.error && !result.firstError) result.firstError = after.error;
     }
     return result;
   });
@@ -281,13 +345,15 @@ let retrying = false;
 syncEvents.on('synced', () => {
   if (retrying || !config.tallyWrite.enabled) return;
   const waiting = listEntries().filter(retryable);
-  if (!waiting.length) return;
+  const customers = customersToSend().filter((c) => c.state === 'pending'); // a refused one waits for a fix, not a retry
+  if (!waiting.length && !customers.length) return;
   retrying = true;
   serial(async () => {
     for (const e of waiting) {
       const fresh = getEntry(e.id); // it may have been sent, or changed, while this waited in line
       if (fresh && retryable(fresh)) await attempt(fresh.id);
     }
+    for (const c of customers) await attemptCustomer(c.party);
   }).finally(() => {
     retrying = false;
   });
