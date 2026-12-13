@@ -1,0 +1,205 @@
+import { useState } from 'react';
+import { Check, ChevronDown, Loader2, TriangleAlert, UploadCloud, UserPlus } from 'lucide-react';
+import { getMissingContacts, sendPendingToTally, triggerSync, useLiveData, useToast } from '../lib.js';
+import { MenuItem, Popover, Toast } from './ui.jsx';
+import { ContactsModal, Modal, ModalHeader } from './SendModals.jsx';
+import '../topbar.css';
+
+/**
+ * The bar across the top of every screen: company, sync state, contact-details
+ * prompts and the account menu.
+ */
+export default function TopBar({ status, onStatus }) {
+  const [toast, showToast] = useToast();
+  const [modal, setModal] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [sending, setSending] = useState(false);
+  const { data: missing, reload: reloadMissing } = useLiveData(getMissingContacts);
+
+  const company = status?.company ?? '';
+  const connected = Boolean(status?.connected);
+  const initial = (company.match(/[A-Za-z0-9]/) ?? ['D'])[0].toUpperCase();
+  const missingCount = missing?.count ?? 0;
+  const unavailable = (message) => () => showToast(message, 'red');
+
+  async function syncNow() {
+    setSyncing(true);
+    try {
+      const result = await triggerSync();
+      onStatus?.(result.status);
+      showToast('Synced with TallyPrime');
+    } catch (err) {
+      if (err.data?.status) onStatus?.(err.data.status);
+      showToast(`Sync failed: ${err.message}`, 'red');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  // Entries made in the dashboard that TallyPrime does not have (yet), or refused.
+  const outbox = status?.outbox;
+  const waiting = outbox?.enabled ? outbox.waiting : 0;
+  const refused = outbox?.enabled ? outbox.failed : 0;
+
+  async function sendAll() {
+    setSending(true);
+    try {
+      const r = await sendPendingToTally();
+      if (!r.tried) showToast('Everything is already in TallyPrime');
+      else if (r.sent === r.tried) showToast(`Sent ${r.sent} ${r.sent === 1 ? 'entry' : 'entries'} to TallyPrime`);
+      else showToast(`Sent ${r.sent} of ${r.tried}. ${r.firstError}`, 'red');
+    } catch (err) {
+      showToast(`Could not send: ${err.message}`, 'red');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  let syncLabel = 'Connecting…';
+  let syncTone = 'wait';
+  if (connected) {
+    syncLabel = 'Synced';
+    syncTone = 'on';
+  } else if (status?.lastError) {
+    syncLabel = 'Offline';
+    syncTone = 'off';
+  }
+
+  return (
+    <header className="topbar">
+      <Popover
+        align="left"
+        className="tb-menu company-menu"
+        trigger={({ toggle, open }) => (
+          <button type="button" className="tb-company" onClick={toggle} aria-expanded={open} aria-label="Company">
+            <span>{company || 'Connecting…'}</span>
+            <ChevronDown size={16} strokeWidth={2.4} />
+          </button>
+        )}
+      >
+        {(close) => (
+          <>
+            <MenuItem checked onClick={close}>
+              {company || 'Connecting…'}
+            </MenuItem>
+            <p className="tb-note">One company is connected in this demo. Set TALLY_COMPANY to pick another.</p>
+          </>
+        )}
+      </Popover>
+
+      <button type="button" className={`tb-sync ${syncTone}`} onClick={syncNow} disabled={syncing} title="Sync with TallyPrime now">
+        {syncing ? <Loader2 size={11} className="spin" /> : <span className="tb-dot" />}
+        {syncLabel}
+      </button>
+
+      {waiting + refused > 0 && (
+        <button
+          type="button"
+          className={`tb-pill sendout${refused ? ' refused' : ''}`}
+          onClick={sendAll}
+          disabled={sending}
+          title={`${waiting + refused} ${waiting + refused === 1 ? 'entry' : 'entries'} made in the dashboard ${waiting + refused === 1 ? 'is' : 'are'} not in TallyPrime${refused ? ` (${refused} refused by it)` : ''}. Click to send ${waiting + refused === 1 ? 'it' : 'them'}.`}
+        >
+          {sending ? <Loader2 size={15} className="spin" /> : <UploadCloud size={15} />}
+          <span className="tb-txt">
+            {waiting && refused
+              ? `${waiting} to send to TallyPrime · ${refused} refused`
+              : refused
+                ? `${refused} refused by TallyPrime`
+                : `${waiting} to send to TallyPrime`}
+          </span>
+        </button>
+      )}
+
+      <div className="tb-spacer" />
+
+      <button type="button" className="tb-btn primary" onClick={() => setModal({ type: 'missing' })}>
+        <UserPlus size={16} strokeWidth={2.3} /> <span className="tb-txt">Set Contact Details</span>
+      </button>
+      {missingCount > 0 && (
+        <button
+          type="button"
+          className="tb-pill amber"
+          onClick={() => setModal({ type: 'missing' })}
+          title={`${missingCount} customer${missingCount === 1 ? ' has' : 's have'} no email or phone number saved`}
+        >
+          <TriangleAlert size={15} /> <span className="tb-txt">Missing contact details</span>
+        </button>
+      )}
+      <Popover
+        className="tb-menu"
+        trigger={({ toggle, open }) => (
+          <button type="button" className="tb-avatar" onClick={toggle} aria-expanded={open} aria-label="Account menu">
+            {initial}
+          </button>
+        )}
+      >
+        {(close) => (
+          <>
+            <MenuItem onClick={close}>{company || 'Demo company'}</MenuItem>
+            <MenuItem onClick={() => { close(); unavailable('Subscriptions are not part of this demo')(); }}>Manage Subscription</MenuItem>
+            <MenuItem onClick={() => { close(); unavailable('There is no sign-in in this demo')(); }}>Log Out</MenuItem>
+          </>
+        )}
+      </Popover>
+
+      {modal?.type === 'missing' && (
+        <MissingContactsModal
+          data={missing}
+          onClose={() => setModal(null)}
+          onOpen={(party) => setModal({ type: 'contacts', party })}
+        />
+      )}
+      {modal?.type === 'contacts' && (
+        <ContactsModal
+          key={modal.party}
+          party={modal.party}
+          onClose={() => {
+            reloadMissing();
+            setModal({ type: 'missing' });
+          }}
+          onSaved={showToast}
+        />
+      )}
+      <Toast toast={toast} />
+    </header>
+  );
+}
+
+function MissingContactsModal({ data, onClose, onOpen }) {
+  return (
+    <Modal onClose={onClose} labelledBy="missing-title" className="missing-modal">
+      <ModalHeader
+        id="missing-title"
+        title="Set contact details"
+        subtitle="Customers with no saved email or phone number"
+        onClose={onClose}
+      />
+      {!data ? (
+        <div className="muted-row">
+          <Loader2 size={13} className="spin" /> Loading customers…
+        </div>
+      ) : data.customers.length ? (
+        <ul className="missing-list">
+          {data.customers.map((c) => (
+            <li key={c.party}>
+              <span className="missing-name">{c.party}</span>
+              <span className="missing-tags">
+                {c.missing.map((m) => (
+                  <span key={m}>{m === 'email' ? 'No email' : 'No phone'}</span>
+                ))}
+              </span>
+              <button type="button" className="btn-cancel small" onClick={() => onOpen(c.party)}>
+                Set
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="all-set">
+          <Check size={15} /> Every customer has contact details saved.
+        </p>
+      )}
+    </Modal>
+  );
+}

@@ -1,0 +1,207 @@
+// Polls TallyPrime and keeps the latest snapshot in memory.
+//
+// Events on `syncEvents`:
+//   'synced'      { changed, status }  after every successful sync
+//   'sync-failed' { error, status }    when Tally is unreachable or errors
+// There is deliberately no 'error' event: an 'error' emitted without a
+// listener throws and would crash the process whenever Tally is offline.
+
+import { EventEmitter } from 'node:events';
+import { config } from '../config.js';
+import { tallyRequest } from '../tally/client.js';
+import { requests } from '../tally/requests.js';
+import {
+  isoDate,
+  parseBills,
+  parseCashBank,
+  parseCompanies,
+  parseCompanyInfo,
+  parseInvoiceDetail,
+  parseLedgers,
+  parseSalesLines,
+  parseStockItems,
+  parseVouchers,
+  startOfDay,
+} from '../tally/parse.js';
+import { recordSnapshot } from '../store/db.js';
+
+export const syncEvents = new EventEmitter();
+
+let snapshot = null;
+let fingerprint = null;
+let ledgerWarning = null;
+let stockWarning = null;
+let salesLinesWarning = null;
+
+/** Voucher history window: drives last payments, invoices and receipts. */
+export const HISTORY_DAYS = 365;
+let inflight = null;
+let timer = null;
+let status = {
+  connected: false,
+  company: null,
+  tallyUrl: config.tallyUrl,
+  lastSyncAt: null,
+  lastAttemptAt: null,
+  lastError: null,
+  durationMs: null,
+  syncIntervalMs: config.syncIntervalMs,
+};
+
+const round2 = (n) => Math.round(n * 100) / 100;
+const sum = (list) => round2(list.reduce((s, x) => s + x.amount, 0));
+
+export const getSnapshot = () => snapshot;
+export const getStatus = () => ({ ...status, syncing: Boolean(inflight) });
+
+export function totalsOf(snap) {
+  const receivables = sum(snap.receivables);
+  const payables = sum(snap.payables);
+  return {
+    receivables,
+    payables,
+    cashAndBank: snap.cashBank.total,
+    net: round2(receivables - payables),
+    receivableBills: snap.receivables.length,
+    payableBills: snap.payables.length,
+    vouchers: snap.vouchers.length,
+    voucherTotal: sum(snap.vouchers),
+  };
+}
+
+async function runSync() {
+  const started = Date.now();
+  const opts = { company: config.tallyCompany };
+  const call = (xml) => tallyRequest(xml, { url: config.tallyUrl, timeoutMs: config.tallyTimeoutMs });
+  const now = new Date();
+  const today = startOfDay(now);
+  const historyFrom = new Date(today.getFullYear(), today.getMonth(), today.getDate() - HISTORY_DAYS);
+  status.lastAttemptAt = now.toISOString();
+
+  try {
+    const [rec, pay, groups, vouchers, companies, ledgers, stock, salesLines] = await Promise.all([
+      call(requests.billsReceivable(opts)),
+      call(requests.billsPayable(opts)),
+      call(requests.cashBankGroups(opts)),
+      call(requests.vouchers({ ...opts, from: historyFrom, to: today })),
+      call(requests.companies(opts)),
+      // Optional: only groups and vendor advances depend on it, so a Tally
+      // that rejects this TDL must not break the whole sync.
+      call(requests.partyLedgers(opts)).catch((err) => {
+        if (ledgerWarning !== err.message) console.warn(`[sync] Party ledgers unavailable: ${err.message}`);
+        ledgerWarning = err.message;
+        return null;
+      }),
+      // Optional too: only the inventory figures use it.
+      call(requests.stockItems(opts)).catch((err) => {
+        if (stockWarning !== err.message) console.warn(`[sync] Stock items unavailable: ${err.message}`);
+        stockWarning = err.message;
+        return null;
+      }),
+      // Optional as well: only the "sold" figures on the Stock Items page use it.
+      call(requests.salesLines({ ...opts, from: historyFrom, to: today })).catch((err) => {
+        if (salesLinesWarning !== err.message) console.warn(`[sync] Sales lines unavailable: ${err.message}`);
+        salesLinesWarning = err.message;
+        return null;
+      }),
+    ]);
+
+    const companyNames = parseCompanies(companies);
+    const company = config.tallyCompany || companyNames[0] || 'TallyPrime';
+
+    snapshot = {
+      company,
+      fetchedAt: now.toISOString(),
+      receivables: parseBills(rec, 'receivable', today),
+      payables: parseBills(pay, 'payable', today),
+      cashBank: parseCashBank(groups),
+      vouchers: parseVouchers(vouchers),
+      ledgers: ledgers ? parseLedgers(ledgers) : [],
+      companyInfo: parseCompanyInfo(companies, company),
+      stock: stock ? parseStockItems(stock) : null,
+      salesLines: salesLines ? parseSalesLines(salesLines) : null,
+      salesSince: isoDate(historyFrom),
+    };
+
+    const totals = totalsOf(snapshot);
+    const nextFingerprint = JSON.stringify(totals);
+    const changed = nextFingerprint !== fingerprint;
+    fingerprint = nextFingerprint;
+    // Saving the daily totals is the database's job: if Postgres is down, say so
+    // but keep the (successful) Tally sync.
+    await recordSnapshot({
+      receivables: totals.receivables,
+      payables: totals.payables,
+      cashAndBank: totals.cashAndBank,
+      net: totals.net,
+    }).catch((err) => console.warn(`[sync] Could not save today's totals to Postgres: ${err.message}`));
+
+    const wasConnected = status.connected;
+    status = {
+      ...status,
+      connected: true,
+      company,
+      lastSyncAt: new Date().toISOString(),
+      lastError: null,
+      durationMs: Date.now() - started,
+    };
+    if (!wasConnected) console.log(`[sync] Connected to TallyPrime at ${config.tallyUrl} (${company})`);
+    if (changed) console.log(`[sync] Data changed: receivables ${totals.receivables}, payables ${totals.payables}, cash ${totals.cashAndBank}`);
+
+    syncEvents.emit('synced', { changed, status: getStatus() });
+    return { ok: true, changed };
+  } catch (err) {
+    const wasConnected = status.connected;
+    const message = err?.message ?? String(err);
+    if (wasConnected || status.lastError !== message) console.warn(`[sync] ${message}`);
+    status = { ...status, connected: false, lastError: message, durationMs: Date.now() - started };
+    syncEvents.emit('sync-failed', { error: message, status: getStatus() });
+    return { ok: false, error: message };
+  }
+}
+
+/** Runs a sync now; concurrent callers share the one in flight. */
+export function syncNow() {
+  if (!inflight) {
+    inflight = runSync().finally(() => {
+      inflight = null;
+    });
+  }
+  return inflight;
+}
+
+/** Polls every SYNC_INTERVAL_MS; retries sooner (≤ 5 s) while disconnected. */
+export function startSyncLoop() {
+  const tick = async () => {
+    const result = await syncNow();
+    const delay = result.ok ? config.syncIntervalMs : Math.min(config.syncIntervalMs, 5000);
+    timer = setTimeout(tick, delay);
+  };
+  tick();
+}
+
+export function stopSyncLoop() {
+  clearTimeout(timer);
+}
+
+// ------------------------------------------------------ invoice details
+
+const detailCache = new Map();
+syncEvents.on('synced', ({ changed }) => changed && detailCache.clear());
+
+/**
+ * Fetches one sales invoice (stock lines, taxes, buyer) from Tally on demand.
+ * `date` (YYYY-MM-DD) narrows the voucher period to that day.
+ */
+export async function fetchInvoiceDetail(number, date) {
+  const key = `${number}|${date}`;
+  if (detailCache.has(key)) return detailCache.get(key);
+  const [y, m, d] = date.split('-').map(Number);
+  const xml = requests.invoiceDetail({ company: config.tallyCompany, number, date: new Date(y, m - 1, d) });
+  const detail = parseInvoiceDetail(await tallyRequest(xml, { url: config.tallyUrl, timeoutMs: config.tallyTimeoutMs }));
+  if (detail) {
+    detailCache.set(key, detail);
+    if (detailCache.size > 200) detailCache.delete(detailCache.keys().next().value);
+  }
+  return detail;
+}

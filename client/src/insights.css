@@ -1,0 +1,673 @@
+/* ------------------------------------------- dashboard: lower sections */
+
+.ix-section {
+  margin-top: 33px;
+}
+
+.ix-head {
+  margin-bottom: 13px;
+}
+
+.ix-head h2 {
+  font-weight: 500;
+}
+
+.ix-grid {
+  display: grid;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.ix-grid.five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.ix-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ix-grid.wide-left {
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+}
+
+.ix-grid.trio {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.8fr);
+}
+
+.ix-grid.analytics {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+
+.ix-card {
+  min-width: 0;
+  padding: 16px 18px;
+  border-radius: 15px;
+  background: var(--card, #fff);
+  box-shadow: var(--shadow);
+}
+
+.ix-card h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.ix-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 11px;
+  flex-wrap: wrap;
+}
+
+.ix-tools {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-wrap: wrap;
+}
+
+.ix-section .green {
+  color: var(--green) !important;
+}
+
+.ix-section .indigo {
+  color: #2f3cb0 !important;
+}
+
+/* KPI cards (cashflow intelligence) */
+.ix-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ix-kpi-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.ix-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7.5px;
+}
+
+.ix-icon.green {
+  background: var(--green-soft);
+}
+
+.ix-icon.blue {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.ix-kpi strong {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ix-kpi strong.red,
+.ix-stat strong.red,
+.ix-side strong.red {
+  color: #d92d20;
+}
+
+.ix-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  font-size: 12px;
+}
+
+.ix-delta.green {
+  color: var(--green);
+}
+
+.ix-delta.blue {
+  color: #2f3cb0;
+}
+
+.ix-delta.red {
+  color: #d92d20;
+}
+
+.ix-delta.muted {
+  color: var(--muted);
+}
+
+/* stat cards */
+.ix-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ix-stat-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.ix-info {
+  display: inline-flex;
+  color: var(--muted);
+  cursor: help;
+}
+
+.ix-stat strong {
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.ix-stat-sub {
+  color: var(--muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* range select pill */
+.ix-range {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ix-range select {
+  appearance: none;
+  height: 30px;
+  padding: 0 31px 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: #e3f6ef;
+  color: #0b6b54;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ix-range select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ix-range svg {
+  position: absolute;
+  right: 11px;
+  color: #0b6b54;
+  pointer-events: none;
+}
+
+.ix-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e3f6ef;
+  color: #0b6b54;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* charts */
+.chart {
+  position: relative;
+  width: 100%;
+}
+
+.chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 3.5px;
+  min-width: 139px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(7, 13, 75, 0.14);
+  color: var(--ink-2);
+  font-size: 11px;
+  pointer-events: none;
+  transform: translateY(-100%);
+}
+
+.chart-tip strong {
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.chart-tip span {
+  display: flex;
+  align-items: center;
+  gap: 5.5px;
+}
+
+.chart-tip i {
+  width: 7.5px;
+  height: 7.5px;
+  border-radius: 50%;
+}
+
+.chart-tip b {
+  margin-left: auto;
+  padding-left: 10px;
+  color: var(--ink);
+}
+
+.chart-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 13px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5.5px;
+}
+
+.chart-legend i {
+  width: 11px;
+  height: 11px;
+  border: 2.5px solid;
+  border-radius: 50%;
+}
+
+.chart-legend b {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.ix-chart-card > .chart-legend {
+  margin-bottom: 8px;
+}
+
+.ix-split-pill {
+  display: inline-flex;
+  gap: 18px;
+  margin-bottom: 11px;
+  padding: 7.5px 13px;
+  border-radius: 8px;
+  background: var(--blue-soft);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.ix-split-pill b {
+  margin-right: 3.5px;
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.ix-split-pill .indigo b {
+  color: #2f3cb0;
+}
+
+/* ageing summary */
+.ix-ageing {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 16px;
+}
+
+.ix-ageing > div {
+  display: grid;
+  gap: 3.5px;
+}
+
+.ix-age-bar {
+  height: 5px;
+  margin-bottom: 8px;
+  border-radius: 5px;
+}
+
+.ix-age-label {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.ix-ageing strong {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.ix-ageing small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ix-note {
+  margin: 18px 0 0;
+  padding-top: 13px;
+  border-top: 1px solid var(--divider);
+  color: var(--green);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* chart footers */
+.ix-foot-stats {
+  display: flex;
+  gap: 26px;
+  margin-top: 8px;
+}
+
+.ix-foot-stats span {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ix-foot-stats strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.ix-foot-stats strong.big {
+  font-size: 25px;
+}
+
+/* top customers */
+.ix-top-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ix-top-list li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.ix-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--blue-soft);
+  color: #2f3cb0;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ix-top-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ix-top-list strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+/* insight banner */
+.ix-insight {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 21px;
+  border: 1px solid #c7ece0;
+  border-radius: 15px;
+  background: #e6f7f1;
+}
+
+.ix-insight h3 {
+  margin: 0 0 5px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.ix-insight p {
+  margin: 0;
+  color: #0b6b54;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.ix-btn {
+  flex: none;
+  height: 39px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #3f5af0;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ix-btn:hover {
+  background: #2f49dc;
+}
+
+/* payables timeline */
+.ix-timeline {
+  display: grid;
+  gap: 15px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ix-timeline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7.5px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.ix-timeline-row > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ix-timeline-row i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.ix-timeline-row strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.ix-track {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #eef0f5;
+}
+
+.ix-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+}
+
+.ix-mint {
+  margin: 16px 0 0;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: #e6f7f1;
+  color: #0b6b54;
+  font-size: 13px;
+}
+
+/* cashflow analytics side column */
+.ix-side-stack {
+  display: grid;
+  gap: 13px;
+  align-content: start;
+}
+
+.ix-side-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+}
+
+.ix-side {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ix-side strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.ix-side small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ix-side small b {
+  font-weight: 800;
+}
+
+.ix-navy {
+  padding: 15px 18px;
+  border-radius: 15px;
+  background: #1b2566;
+  color: #fff;
+}
+
+.ix-navy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6.5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ix-navy-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ix-navy-head button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ix-navy p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* responsive */
+@media (max-width: 1400px) {
+  .ix-grid.five {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ix-grid.trio {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ix-grid.trio > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 1100px) {
+  .ix-grid.wide-left,
+  .ix-grid.analytics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ix-grid.five {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .ix-grid.three,
+  .ix-grid.trio,
+  .ix-grid.five,
+  .ix-side-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ix-insight {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Hidden data tables for screen readers: tables ignore a 1px box unless they are blocks. */
+.chart table.sr-only {
+  position: absolute;
+  display: block;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
