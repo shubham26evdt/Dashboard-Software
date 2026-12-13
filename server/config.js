@@ -1,0 +1,104 @@
+import 'dotenv/config';
+
+const positive = (value, fallback) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
+
+/**
+ * How "Send WhatsApp" works.
+ *   web   opens WhatsApp Web with the message ready (default). WhatsApp does not report
+ *         delivery for these, so there are no ticks.
+ *   cloud sends through the WhatsApp Business Cloud API, which reports sent / delivered /
+ *         read back to /api/whatsapp/webhook. Used automatically once WHATSAPP_ACCESS_TOKEN
+ *         and WHATSAPP_PHONE_NUMBER_ID are set.
+ *   demo  same flow, against the built-in simulator (mock-whatsapp/). Nothing real is sent.
+ */
+function whatsappConfig() {
+  const accessToken = (process.env.WHATSAPP_ACCESS_TOKEN || '').trim();
+  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
+  const asked = (process.env.WHATSAPP_MODE || '').trim().toLowerCase();
+  let mode = ['web', 'cloud', 'demo'].includes(asked) ? asked : accessToken && phoneNumberId ? 'cloud' : 'web';
+  let problem = '';
+  if (mode === 'cloud' && !(accessToken && phoneNumberId)) {
+    problem = 'WHATSAPP_MODE=cloud needs WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID; using WhatsApp Web instead.';
+    mode = 'web';
+  }
+  const demo = mode === 'demo';
+  return {
+    mode,
+    problem,
+    accessToken: demo ? accessToken || 'demo-token' : accessToken,
+    phoneNumberId: demo ? phoneNumberId || 'demo-phone' : phoneNumberId,
+    apiVersion: (process.env.WHATSAPP_API_VERSION || 'v21.0').trim(),
+    apiBase: demo ? `http://localhost:${positive(process.env.MOCK_WHATSAPP_PORT, 9100)}` : 'https://graph.facebook.com',
+    /** Meta calls GET /api/whatsapp/webhook with this once, when the webhook is registered. */
+    verifyToken: (process.env.WHATSAPP_VERIFY_TOKEN || (demo ? 'demo-verify' : '')).trim(),
+    /** Signs every webhook call (X-Hub-Signature-256). Unsigned or wrongly signed calls are rejected. */
+    appSecret: (process.env.WHATSAPP_APP_SECRET || (demo ? 'demo-app-secret' : '')).trim(),
+  };
+}
+
+/**
+ * Demo data (on by default): a database that starts empty is filled with made-up follow-ups, a message
+ * history, contacts, CRM stages and account managers, and that is refreshed every month. For a real
+ * company set DEMO_DATA=off: it starts empty, nothing is invented and nothing is ever replaced.
+ */
+const demoData = (process.env.DEMO_DATA || 'on').trim().toLowerCase() !== 'off';
+const managers = (process.env.ACCOUNT_MANAGERS || '').split(',').map((m) => m.trim()).filter(Boolean);
+
+export const config = {
+  demoData,
+  /** The people a customer can be assigned to (ACCOUNT_MANAGERS="Asha, Ravi"). */
+  accountManagers: managers.length ? managers : demoData ? ['Priya Nair', 'Rahul Verma', 'Anita Desai'] : ['Accounts Team'],
+  whatsapp: whatsappConfig(),
+  /** Automatic payment reminders (Advanced settings). AUTO_REMINDERS=off switches the sender off. */
+  autoReminders: {
+    enabled: (process.env.AUTO_REMINDERS || 'on').trim().toLowerCase() !== 'off',
+    /** Reminders for a day go out once it is past this hour (0-23, server time). */
+    hour: Math.min(23, Math.max(0, Math.floor(Number(process.env.AUTO_REMINDER_HOUR ?? 10)) || 0)),
+    intervalMs: 10 * 60_000,
+  },
+  /** TallyPrime HTTP endpoint (F1 > Settings > Connectivity). */
+  tallyUrl: (process.env.TALLY_URL || 'http://localhost:9000').replace(/\/+$/, ''),
+  /** Optional: company to read, sent as SVCURRENTCOMPANY. Empty = Tally's active company. */
+  tallyCompany: (process.env.TALLY_COMPANY || '').trim(),
+  /**
+   * Writing to TallyPrime: entries made in the dashboard are imported into the company as vouchers and
+   * masters. TALLY_WRITE=off keeps them in the dashboard only (read-only connection).
+   * The ledgers below are the ones the simple entries post against; a missing one is created.
+   */
+  tallyWrite: {
+    enabled: (process.env.TALLY_WRITE || 'on').trim().toLowerCase() !== 'off',
+    salesLedger: (process.env.TALLY_SALES_LEDGER || 'Sales').trim(),
+    purchaseLedger: (process.env.TALLY_PURCHASE_LEDGER || 'Purchase').trim(),
+    salesReturnLedger: (process.env.TALLY_SALES_RETURN_LEDGER || 'Sales Returns').trim(),
+    purchaseReturnLedger: (process.env.TALLY_PURCHASE_RETURN_LEDGER || 'Purchase Returns').trim(),
+    cashLedger: (process.env.TALLY_CASH_LEDGER || 'Cash').trim(),
+    /** Where receipts that are not cash are deposited. Empty = the first ledger under Bank Accounts. */
+    bankLedger: (process.env.TALLY_BANK_LEDGER || '').trim(),
+    godown: (process.env.TALLY_GODOWN || 'Main Location').trim(),
+    /** Where bank statement lines with no ledger go, when a person chooses to post them anyway. */
+    suspenseLedger: (process.env.TALLY_SUSPENSE_LEDGER || 'Suspense').trim(),
+    /** Send the GST rate of a new stock item too (needs GST switched on in the company). */
+    gstOnStockItems: (process.env.TALLY_POST_GST || 'off').trim().toLowerCase() === 'on',
+  },
+  syncIntervalMs: positive(process.env.SYNC_INTERVAL_MS, 15_000),
+  tallyTimeoutMs: positive(process.env.TALLY_TIMEOUT_MS, 20_000),
+  port: positive(process.env.PORT, 4000),
+  /**
+   * Postgres for the app's own data. Unset = the built-in development database
+   * that `npm run dev` starts (scripts/dev-db.js). Set it to use a real server.
+   */
+  databaseUrl: process.env.DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:54329/postgres',
+  databasePoolSize: positive(process.env.DATABASE_POOL_SIZE, 5),
+
+  /** Business rules used by the dashboard metrics. */
+  rules: {
+    overdueAlertDays: 45, // receivables older than this are flagged
+    badDebtDays: 180, // parties with bills overdue longer than this are bad debtors
+    upcomingWindowDays: 7, // "due soon" window for invoices and payments
+    slowCollectionDays: 60, // weighted bill age above this raises an alert
+    cashHealthyRatio: 0.25, // cash & bank >= 25% of payables is healthy
+  },
+};

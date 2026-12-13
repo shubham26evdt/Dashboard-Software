@@ -1,0 +1,12 @@
+node_modules/
+client/dist/
+data/
+.env
+.env.local
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+installer/out/

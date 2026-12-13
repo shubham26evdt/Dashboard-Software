@@ -1,0 +1,633 @@
+/* ------------------------------------------- Sales: Invoices & Receipts */
+.sales-page {
+  --sl-navy: #2c3a91;
+  --sl-line: #e3e5ec;
+  padding-top: 18px;
+  color: #3a3f55;
+}
+
+/* filters row */
+.sl-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 11px;
+}
+
+.sl-filters.receipts {
+  align-items: center;
+}
+
+.sl-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 360px;
+  min-width: 197px;
+  height: 43px;
+  padding: 0 13px;
+  background: #fff;
+  border: 1px solid #c9ccd6;
+  border-radius: 5px;
+  color: #1a1f45;
+}
+
+.sl-search:focus-within {
+  border-color: #6b7bd8;
+}
+
+.sl-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font-size: 14px;
+  background: transparent;
+}
+
+.sl-search input::placeholder {
+  color: #9b9fae;
+}
+
+.sl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sl-field > span {
+  font-size: 11px;
+  font-weight: 500;
+  color: #5b6075;
+}
+
+.date-range {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: clamp(213px, 20.5vw, 348px);
+  max-width: 100%;
+  height: 33px;
+  padding: 0 11px 0 8px;
+  background: #fff;
+  border: 1px solid #d9dbe3;
+  border-radius: 3.5px;
+  color: #9b9fae;
+}
+
+.date-range:focus-within {
+  border-color: #6b7bd8;
+}
+
+.date-range input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font-size: 14px;
+  color: #3a3f55;
+  text-align: center;
+  background: transparent;
+}
+
+.date-range input::placeholder {
+  color: #aeb2bf;
+}
+
+.date-range .tilde {
+  color: #8a8fa0;
+}
+
+.date-icon {
+  flex-shrink: 0;
+  color: #6b7080;
+}
+
+.sl-select select {
+  width: 156px;
+  height: 33px;
+  border-radius: 3.5px;
+  border-color: #d9dbe3;
+  font-size: 14px;
+  color: #3a3f55;
+}
+
+.sl-select select:invalid,
+.sl-select select option[value=''] {
+  color: #aeb2bf;
+}
+
+/* tabs + actions */
+.sl-tabs-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 13px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #e6e7ee;
+  margin-bottom: 16px;
+}
+
+.sl-tabs {
+  display: flex;
+  gap: 20px;
+}
+
+.sl-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 16px 11px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font-size: 15px;
+  font-weight: 500;
+  color: #3a3f55;
+}
+
+.sl-tabs button.on {
+  color: #3d8ee8;
+  border-bottom-color: #3d8ee8;
+}
+
+.sl-actions {
+  display: flex;
+  gap: 11px;
+  padding-bottom: 5px;
+}
+
+.sl-btn-navy,
+.sl-btn-light {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 41px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 3.5px;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sl-btn-navy {
+  background: var(--sl-navy);
+  color: #fff;
+}
+
+.sl-btn-navy:hover:not(:disabled) {
+  background: #24307c;
+}
+
+.sl-btn-light {
+  background: #dce8fb;
+  color: #1f2433;
+  font-weight: 700;
+}
+
+.sl-btn-light:hover:not(:disabled) {
+  background: #cddff9;
+}
+
+.export-excel {
+  margin-left: auto;
+  font-size: 20px;
+  height: 43px;
+  box-shadow: 0 2px 6px rgba(44, 58, 145, 0.12);
+}
+
+.sl-title {
+  margin: 8px 0 15px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #1b1f2e;
+}
+
+/* table */
+.sl-table-wrap {
+  overflow-x: auto;
+  background: #fff;
+  border-radius: 3.5px 3.5px 0 0;
+}
+
+.sl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sl-table thead th {
+  padding: 15px 11px;
+  background: var(--sl-navy);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+
+.sl-table thead .sort-th {
+  gap: 8px;
+  text-align: left;
+}
+
+.sl-table td {
+  padding: 15px 11px;
+  border-bottom: 1px solid #ebecf1;
+  font-weight: 500;
+  color: #3a3f55;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.sl-table td.wrap {
+  white-space: normal;
+  min-width: 148px;
+  max-width: 262px;
+  line-height: 1.5;
+}
+
+.ref {
+  white-space: nowrap;
+}
+
+.sl-table.receipts td.refs {
+  min-width: 312px;
+  max-width: 426px;
+}
+
+.sl-table tbody tr:hover td {
+  background: #e6f4fd;
+}
+
+.sl-table tbody tr.selected td {
+  background: #f2f5ff;
+}
+
+.sl-table td.empty {
+  text-align: center;
+  color: #8a8fa0;
+  padding: 30px;
+}
+
+.col-check {
+  width: 39px;
+  padding-right: 0 !important;
+}
+
+.col-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--sl-navy);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.th-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.funnel {
+  display: grid;
+  place-items: center;
+  margin-left: 23px;
+  padding: 3.5px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: #9b5cf6;
+}
+
+.funnel:hover,
+.funnel.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #c4a5ff;
+}
+
+.th-filter .popover {
+  color: #262d55;
+  font-weight: 600;
+  text-transform: none;
+}
+
+/* status */
+.status-box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 3.5px 8px;
+  border: 1px solid;
+  border-radius: 2.5px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.12s;
+}
+
+button.status-box:hover {
+  box-shadow: 0 2px 8px rgba(17, 22, 38, 0.12);
+}
+
+button.status-box:focus-visible {
+  outline: 2px solid #3f5af0;
+  outline-offset: 2px;
+}
+
+.status-box small {
+  font-size: 12px;
+}
+
+.status-box.overdue {
+  color: #f0302a;
+  border-color: #f8b4b4;
+  background: #ffeaea;
+}
+
+.status-box.due {
+  color: #c27c0e;
+  border-color: #f2d39d;
+  background: #fffaf0;
+}
+
+.status-box.paid {
+  color: #11905f;
+  border-color: #9fdcc2;
+  background: #f2fbf7;
+}
+
+/* send icons */
+.send-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6.5px;
+}
+
+.send-icons button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6.5px;
+  background: none;
+  cursor: pointer;
+}
+
+.send-icons button:hover {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(17, 22, 38, 0.12);
+}
+
+.party-link {
+  color: var(--sl-navy);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.party-link:hover {
+  text-decoration: underline;
+}
+
+.sl-more {
+  display: block;
+  width: 100%;
+  padding: 11px;
+  border: 0;
+  border-top: 1px solid #ebecf1;
+  background: #fafbff;
+  color: var(--sl-navy);
+  font-weight: 700;
+}
+
+.sl-empty {
+  padding: 39px 20px;
+  border: 1px dashed #cfd3e2;
+  border-radius: 6.5px;
+  background: #fff;
+  text-align: center;
+}
+
+.sl-empty strong {
+  font-size: 15px;
+  color: #1b1f2e;
+}
+
+.sl-empty p {
+  margin-top: 6.5px;
+  color: #6b7080;
+}
+
+@media (max-width: 1000px) {
+  .export-excel {
+    margin-left: 0;
+  }
+
+  .funnel {
+    margin-left: 6.5px;
+  }
+}
+
+/* ---------------------------------------------------------------- Ledgers */
+.lg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 11px;
+}
+
+.lg-search {
+  flex: 0 1 500px;
+}
+
+.lg-table thead th {
+  padding: 13px 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.lg-table thead th.lg-name {
+  padding-left: 8px;
+  font-size: 15px;
+}
+
+.lg-table td {
+  padding: 11px 8px;
+}
+
+.lg-table .lg-name {
+  min-width: 197px;
+  border-right: 1px solid #d3d6e1;
+  white-space: normal;
+}
+
+.lg-table thead .lg-name {
+  border-right-color: rgba(255, 255, 255, 0.35);
+}
+
+.lg-table .party-link {
+  font-weight: 600;
+}
+
+.lg-table .lg-email {
+  width: 189px;
+  max-width: 189px;
+  white-space: normal;
+  word-break: break-all;
+  line-height: 1.45;
+}
+
+.lg-table .lg-manager {
+  min-width: 148px;
+}
+
+.lg-table td.lg-act {
+  width: 1%;
+  padding-right: 15px;
+  text-align: right;
+}
+
+.lg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6.5px;
+  min-width: 115px;
+  height: 33px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 2.5px;
+  background: #1e90ff;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lg-btn.lg-btn-wa {
+  min-width: 0;
+  padding: 0 10px 0 6.5px;
+  background: none;
+  color: var(--sl-navy);
+  font-weight: 600;
+}
+
+.lg-btn.lg-btn-wa:hover:not(:disabled) {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(17, 22, 38, 0.12);
+}
+
+.lg-btn:hover:not(:disabled) {
+  background: #0f7ee8;
+}
+
+.lg-btn:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.lg-btn:focus-visible {
+  outline: 2px solid #1b2566;
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .lg-top {
+    flex-wrap: wrap;
+  }
+
+  .lg-search {
+    flex-basis: 100%;
+  }
+}
+
+/* Invoices: the Export button and its menu (Excel / PDF / Export all invoices). */
+.sl-btn-export {
+  gap: 14px;
+  color: #2f86e6;
+}
+
+.sl-btn-export .caret {
+  flex: none;
+  fill: #111;
+}
+
+.export-pop .popover {
+  min-width: 172px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.22);
+}
+
+.export-pop .menu-item {
+  padding: 13px 17px;
+  border-bottom: 1px solid #e7e8ec;
+  border-radius: 0;
+  color: #5f6470;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+}
+
+.export-pop .menu-item:last-child {
+  border-bottom: 0;
+}
+
+.export-pop .menu-item:hover {
+  background: #f4f6fa;
+  color: #1f2433;
+}
+
+/* numbers line up on the right (Stock Items, Purchases) */
+.sl-table th.num,
+.sl-table td.num {
+  text-align: right;
+}
+
+.sl-table th.num .sort-th {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.sl-table td.neg {
+  color: #c62828;
+}
+
+.neg-tag {
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fdecee;
+  color: #b3121d;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.sl-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 16px;
+  color: #3a3f55;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
