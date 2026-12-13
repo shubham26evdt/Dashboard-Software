@@ -1,0 +1,272 @@
+/* ------------------------------------------------------------ Stock Items */
+
+.stk-page {
+  padding-bottom: 96px;
+}
+
+/* search, period, and the two buttons */
+.stk-top {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.stk-top .sl-search {
+  flex: 1 1 260px;
+  max-width: 536px;
+  min-width: 200px;
+  height: 50px;
+  padding: 0 15px;
+  border-color: #d3d7e2;
+  border-radius: 5px;
+}
+
+.stk-top .sl-search:focus-within {
+  border-color: #3d8ee8;
+  box-shadow: 0 0 0 1px #3d8ee8;
+}
+
+.stk-top .sl-search input {
+  font-size: 18px;
+  color: #2a3150;
+}
+
+.stk-top .sl-search input::placeholder,
+.stk-top .date-range input::placeholder {
+  color: #c3c7d2;
+}
+
+.stk-top .date-range {
+  flex: 1 1 300px;
+  max-width: 468px;
+  width: auto;
+  min-width: 260px;
+  height: 50px;
+  padding: 0 16px;
+  border-color: #d3d7e2;
+  border-radius: 5px;
+}
+
+.stk-top .date-range input {
+  font-size: 18px;
+}
+
+.stk-actions {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-left: auto;
+}
+
+.stk-add,
+.stk-top .export-excel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 21px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stk-add {
+  background: #4a5ddf;
+  color: #fff;
+  box-shadow: 0 3px 8px rgba(74, 93, 223, 0.25);
+}
+
+.stk-add:hover {
+  background: #3a4dd0;
+}
+
+.stk-top .export-excel {
+  margin-left: 0;
+  box-shadow: none;
+}
+
+.stk-top .export-excel:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* the three filters */
+.stk-filters {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin: 16px 0 32px;
+}
+
+.stk-filters > * {
+  flex: 0 1 382px;
+  min-width: 220px;
+}
+
+.stk-filters .select-box select,
+.stk-field {
+  width: 100%;
+  height: 40px;
+  border: 1px solid #d3d7e2;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 400;
+  color: #3a3f55;
+}
+
+.stk-filters .select-box select {
+  padding: 0 34px 0 14px;
+}
+
+.stk-select.empty select {
+  color: #b9bdc9;
+}
+
+.stk-filters .select-box select:focus-visible,
+.stk-field:focus-visible {
+  outline: 0;
+  border-color: #3d8ee8;
+  box-shadow: 0 0 0 1px #3d8ee8;
+}
+
+.stk-multi {
+  position: relative;
+}
+
+.stk-field {
+  display: block;
+  padding: 0 34px 0 14px;
+  overflow: hidden;
+  color: #b9bdc9;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stk-field.has {
+  color: #3a3f55;
+}
+
+.stk-clear {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #6b7080;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.stk-clear:hover {
+  background: #eceef5;
+}
+
+.stk-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  padding: 6px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #d3d7e2;
+  border-radius: 6px;
+  box-shadow: 0 10px 26px rgba(20, 28, 70, 0.16);
+}
+
+.stk-menu label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 4px;
+  font-size: 15px;
+  color: #3a3f55;
+  cursor: pointer;
+}
+
+.stk-menu label:hover {
+  background: #eef4fd;
+}
+
+.stk-menu input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #2c3a91;
+}
+
+.stk-menu p {
+  margin: 0;
+  padding: 10px;
+  color: #8a8fa0;
+  font-size: 14px;
+}
+
+/* the table: the navy Sales table, a size up */
+.stk-table thead th {
+  padding: 22px 20px;
+  font-size: 14.5px;
+}
+
+.stk-table td {
+  padding: 21px 20px;
+  font-size: 15px;
+}
+
+.stk-table td.wrap {
+  min-width: 180px;
+  max-width: 262px;
+}
+
+.stk-table td.neg {
+  color: #b3121d;
+}
+
+.stk-table tr.stk-own {
+  cursor: pointer;
+}
+
+.stk-table tr.stk-own:focus-visible {
+  outline: 2px solid #3f5af0;
+  outline-offset: -2px;
+}
+
+.stk-tag {
+  display: inline-block;
+  margin-left: 9px;
+  padding: 2px 8px;
+  border: 1px solid #e7c98a;
+  border-radius: 3px;
+  background: #fff8e8;
+  color: #9a6200;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+
+.stk-note {
+  margin: 12px 2px 0;
+  color: #8a8fa0;
+  font-size: 13px;
+}

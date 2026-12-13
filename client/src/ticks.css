@@ -1,0 +1,92 @@
+/* WhatsApp ticks: ✓ delivered, blue ✓✓ read (a clock while it is only sent). */
+
+.dtick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #5b6276;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dtick.read {
+  color: #1469c7;
+}
+
+.dtick.failed {
+  color: #b3121d;
+}
+
+/* Next to a WhatsApp icon in a table row: ticks only. */
+.dtick.compact {
+  min-width: 18px;
+  justify-content: center;
+}
+
+.dtick-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.wa-with-ticks {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Notification, above the page's own toasts so the two never overlap. */
+.toast.wa-notice {
+  bottom: 78px;
+  z-index: 31;
+  max-width: min(520px, calc(100vw - 33px));
+}
+
+.toast.wa-notice.read svg {
+  color: #6cc4ff;
+}
+
+.toast.wa-notice.delivered svg,
+.toast.wa-notice.sent svg {
+  color: #cfd3e6;
+}
+
+.toast.wa-notice.failed {
+  background: var(--brand-red);
+}
+
+.toast.wa-notice.failed svg {
+  color: #fff;
+}
+
+.tick-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+/* In table rows keep the width steady as "Sent" becomes "Delivered", so the row does not shift. */
+.wa-with-ticks .dtick:not(.compact),
+.send-icons .dtick:not(.compact) {
+  min-width: 82px;
+}
+
+/* "Auto": a reminder the dashboard sent by itself (Advanced settings) */
+.auto-tag {
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e8ecff;
+  color: #2a35a6;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}

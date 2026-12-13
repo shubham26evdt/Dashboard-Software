@@ -1,0 +1,551 @@
+/* -------------------------------------------- Purchases: Payables, Bills, Payments, Debit notes */
+
+.pay-page {
+  --pay-navy: #111c46;
+  --sl-navy: #2c3a91;
+  --sl-line: #e3e5ec;
+  padding-top: 18px;
+  color: #3a3f55;
+}
+
+.pay-title {
+  margin: 26px 0 22px;
+  color: #0e1330;
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* ---- Payables: headline numbers */
+.pay-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.pay-stat {
+  padding: 22px 26px 20px;
+  border-top: 4px solid var(--tone);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.pay-stat.blue {
+  --tone: #3f5af0;
+}
+
+.pay-stat.green {
+  --tone: #25a55f;
+}
+
+.pay-stat.amber {
+  --tone: #f0a81c;
+}
+
+.pay-stat-label {
+  color: #6b7390;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pay-stat strong {
+  display: block;
+  margin: 9px 0 7px;
+  color: #0e1330;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.pay-stat small {
+  color: #8a91a6;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.pay-stat small a {
+  color: #3f5af0;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pay-stat small a:hover {
+  text-decoration: underline;
+}
+
+.pay-help {
+  display: inline-flex;
+  vertical-align: -3px;
+  color: #8a91a6;
+  cursor: help;
+}
+
+.pay-range select {
+  height: 36px;
+  min-width: 140px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ix-mint.neg {
+  background: #fdecee;
+  color: #a1141d;
+}
+
+.pay-timeline {
+  gap: 19px;
+  padding-top: 18px;
+}
+
+.pay-vendors {
+  margin-top: 8px;
+}
+
+.pay-vendors-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 8px 0 14px;
+}
+
+.pay-vendors-head h2 {
+  margin: 0;
+  color: #0e1330;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.pay-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pay-tools .sl-search {
+  flex: 0 1 320px;
+  width: 320px;
+}
+
+.pay-tools .sl-btn-light {
+  height: 43px;
+  font-size: 15px;
+}
+
+/* ---- Bills */
+.bl-bar {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.bl-count {
+  min-width: 52px;
+  color: #3a4058;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid #e1e4ef;
+  border-radius: 999px;
+  background: #fff;
+  color: #1b2250;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bl-pill b {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #eef0f6;
+  color: #6b7390;
+  font-size: 12.5px;
+}
+
+.bl-pill:hover:not(.on) {
+  background: #f5f6fc;
+}
+
+.bl-pill.on {
+  border-color: var(--pay-navy);
+  background: var(--pay-navy);
+  color: #fff;
+}
+
+.bl-pill.on b {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.bl-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.bl-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  min-width: 230px;
+  padding: 0 12px;
+  border: 1px solid #e1e4ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #8a91a6;
+}
+
+.bl-search:focus-within {
+  border-color: #6b7bd8;
+}
+
+.bl-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #1b1f2e;
+  font: inherit;
+  font-size: 14px;
+}
+
+.bl-tools .date-range {
+  height: 42px;
+  border-color: #e1e4ef;
+  border-radius: 8px;
+}
+
+.bl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid #e1e4ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #11172e;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bl-btn:hover:not(:disabled) {
+  background: #f5f6fc;
+}
+
+.bl-btn:disabled {
+  color: #a8adbd;
+  cursor: not-allowed;
+}
+
+.bl-banner {
+  margin: 0 0 14px;
+  padding: 14px 22px;
+  border: 1px solid #f3df9a;
+  border-radius: 10px;
+  background: #fef2c4;
+  color: #7a3b00;
+  font-size: 15.5px;
+}
+
+.bl-wrap,
+.pd-wrap,
+.dn-wrap {
+  border-radius: 14px 14px 0 0;
+}
+
+.bl-table thead th {
+  padding: 20px 22px;
+  background: var(--pay-navy);
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+.bl-table td {
+  padding: 18px 22px;
+  font-size: 14.5px;
+}
+
+.bl-table .bl-bill strong {
+  display: block;
+  color: #1b1f2e;
+  font-size: 15.5px;
+}
+
+.bl-table .bl-bill small {
+  display: block;
+  margin-top: 5px;
+  color: #6b7390;
+  font-size: 13px;
+}
+
+.bl-table .bl-balance {
+  font-weight: 800;
+  color: #1b1f2e;
+}
+
+.bl-status {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.bl-status.paid {
+  background: #def5ec;
+  color: #0e8a68;
+}
+
+.bl-status.overdue {
+  background: #fdecee;
+  color: #b3121d;
+}
+
+.bl-status.due {
+  background: #fdf1dc;
+  color: #93590a;
+}
+
+.bl-note {
+  display: block;
+  margin-top: 4px;
+  color: #8a91a6;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* ---- Payment Done */
+.pd-top {
+  display: flex;
+  align-items: flex-end;
+  gap: 40px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.pd-field {
+  display: grid;
+  gap: 5px;
+}
+
+.pd-field > span:first-child {
+  color: #11172e;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pd-search {
+  flex: 0 1 484px;
+}
+
+.pd-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 14px;
+  border: 1px solid #d9dbe3;
+  border-radius: 4px;
+  background: #fff;
+  color: #1a1f45;
+}
+
+.pd-input:focus-within {
+  border-color: #6b7bd8;
+}
+
+.pd-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+}
+
+.pd-top .date-range {
+  width: 372px;
+  height: 52px;
+  border-radius: 4px;
+  font-size: 16px;
+}
+
+.pd-top .date-range input {
+  font-size: 16px;
+  color: #3a3f55;
+}
+
+.pd-top .export-excel {
+  margin-left: auto;
+}
+
+.pd-tabs {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.pd-tabs button {
+  min-width: 250px;
+  height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 3px;
+  background: #fff;
+  color: #2c3a91;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pd-tabs button.on {
+  background: #2c3a91;
+  color: #fff;
+}
+
+.pd-help {
+  display: inline-flex;
+  margin-right: 14px;
+  color: #5b6075;
+  cursor: help;
+}
+
+.pd-table thead th {
+  padding: 20px 11px;
+  background: #17235f;
+  font-size: 13px;
+}
+
+.pd-table td {
+  padding: 17px 11px;
+  font-size: 14px;
+}
+
+.pd-table th:first-child,
+.pd-table td:first-child {
+  padding-left: 12px;
+}
+
+.pd-table td.pd-empty {
+  padding: 26px;
+  background: #fff;
+  color: #1b1f2e;
+  font-size: 17px;
+  text-align: center;
+}
+
+/* ---- Debit Notes */
+.dn-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+}
+
+.dn-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 1 438px;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid #d9dbe3;
+  border-radius: 12px;
+  background: #fff;
+  color: #1a1f45;
+}
+
+.dn-search:focus-within {
+  border-color: #6b7bd8;
+}
+
+.dn-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 17px;
+}
+
+.dn-band {
+  padding: 19px 18px 16px;
+  background: #fff;
+  color: #3a3f55;
+  font-size: 14px;
+}
+
+.dn-wrap {
+  border-radius: 0;
+}
+
+.dn-table thead th {
+  padding: 18px 20px;
+  font-size: 13px;
+}
+
+.dn-table td {
+  padding: 17px 20px;
+  font-size: 14px;
+}
+
+.dn-chip {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.dn-chip.closed {
+  background: #86c63a;
+}
+
+.dn-chip.open {
+  background: #e8a317;
+}
+
+@media (max-width: 900px) {
+  .pay-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .pd-top {
+    gap: 16px;
+  }
+}
