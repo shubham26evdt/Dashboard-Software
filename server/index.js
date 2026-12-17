@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config } from './config.js';
+import { connectorInfo, mountConnectorRoutes } from './agent/bridge.js';
 import { buildDashboard } from './services/metrics.js';
 import { fetchInvoiceDetail, getSnapshot, getStatus, startSyncLoop, stopSyncLoop, syncEvents, syncNow } from './services/sync.js';
 import { buildCollections, buildDebitNotes, buildInvoices, buildLedgers, buildPayments, buildPurchases, buildReceipts, buildReports, buildStock } from './services/views.js';
@@ -26,11 +27,11 @@ import {
   remindersThisMonth,
   saveCustomerProfile,
   updateCustomer,
-  updateSettings,
+  getSettings, updateSettings,
 } from './store/db.js';
-import { KINDS, cleanEntry, entryOptions, newEntry } from './services/entries.js';
-import { outboxEvents, outboxStatus, removeEntryEverywhere, sendCustomerNow, sendEntryNow, sendPending } from './services/outbox.js';
-import { listLedgerNames } from './tally/post.js';
+import { KINDS, cleanEntry, entryOptions, invoiceOptions, newEntry } from './services/entries.js';
+import { outboxEvents, outboxStatus, previewNumber, removeEntryEverywhere, sendCustomerNow, sendEntryNow, sendPending } from './services/outbox.js';
+import { listGodowns, listGroups, listLedgers, listSalesVoucherTypes } from './tally/post.js';
 import { importStatement, postStatement, saveChoices, statementView } from './services/bankStatements.js';
 import { lineCounts } from './store/bank.js';
 import { previewSchedule, runAutoReminders, startAutoReminders, stopAutoReminders } from './services/autoReminders.js';
@@ -43,7 +44,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'client', 'dist');
 
 /** The sync status plus how many entries wait to be sent to (or were refused by) TallyPrime. */
-const fullStatus = () => ({ ...getStatus(), outbox: outboxStatus() });
+const fullStatus = () => ({ ...getStatus(), outbox: outboxStatus(), connector: connectorInfo() });
 
 /** Lets a route be async: a rejected promise goes to the error handler instead of crashing. */
 const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -77,6 +78,15 @@ outboxEvents.on('changed', () => broadcast('dashboard', fullStatus()));
 syncEvents.on('sync-failed', () => broadcast('status', fullStatus()));
 
 // ----------------------------------------------------------------- routes
+
+// The Tally Connector on the Tally PC (TALLY_VIA=connector) calls these; see agent/bridge.js.
+mountConnectorRoutes(app, {
+  syncNow,
+  status: () => {
+    const s = getStatus();
+    return { company: s.company, connected: s.connected, lastSyncAt: s.lastSyncAt, lastError: s.lastError, syncing: s.syncing };
+  },
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, uptimeSec: Math.round(process.uptime()), tallyConnected: fullStatus().connected });
@@ -207,6 +217,19 @@ app.post('/api/settings', route(async (req, res) => {
   res.json(settings);
 }));
 
+/** The seller's details printed on an invoice. */
+app.get('/api/company-profile', (_req, res) => res.json(getSettings().companyProfile ?? {}));
+
+app.put('/api/company-profile', route(async (req, res) => {
+  const profile = {};
+  for (const key of ['name', 'gstin', 'address', 'phone', 'email', 'website', 'bank', 'declaration', 'notes', 'terms']) profile[key] = String(req.body?.[key] ?? '').trim().slice(0, 500);
+  // The logo arrives already shrunk, as a data URL; anything else is not kept.
+  const logo = String(req.body?.logo ?? '');
+  profile.logo = logo.length <= 90_000 && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo) ? logo : '';
+  await updateSettings({ companyProfile: profile });
+  res.json(profile);
+}));
+
 app.get('/api/reminders', (_req, res) => {
   const reminders = listReminders();
   res.json({ thisMonth: remindersThisMonth().length, total: reminders.length, reminders });
@@ -307,9 +330,30 @@ app.post('/api/auto-reminders/run', route(async (req, res) => {
 // ----------------------------------------------------------- create entries
 
 /** What the entry forms suggest: customers, suppliers, open invoices per customer, stock items, every ledger. */
+const tallyNumbers = (snapshot) => (snapshot?.vouchers ?? []).some((v) => v.type === 'Sales' && /^\d+$/.test(v.number));
+
 app.get('/api/entries/options', route(async (_req, res) => {
-  const ledgers = await listLedgerNames().catch(() => null); // all of Tally's ledgers, if it can be reached
-  res.json({ ...entryOptions(getSnapshot(), { ledgers }), tallyWrite: config.tallyWrite.enabled });
+  const ledgers = await listLedgers().catch(() => null); // all of Tally's ledgers, if it can be reached
+  // The rest is only asked for when that worked, so an unreachable TallyPrime is waited for once, not four times.
+  const [groups, godowns, voucherTypes] = ledgers
+    ? await Promise.all([listGroups, listGodowns, listSalesVoucherTypes].map((list) => list().catch(() => [])))
+    : [[], [], []];
+  const w = config.tallyWrite;
+  const taxLedgers = { cgst: w.cgstLedger, sgst: w.sgstLedger, igst: w.igstLedger };
+  res.json({
+    ...entryOptions(getSnapshot(), { ledgers: ledgers?.map((l) => l.name) }),
+    ...invoiceOptions({
+      ledgers: ledgers ?? [],
+      groups,
+      godowns,
+      voucherTypes,
+      invoices: listEntries('invoice'),
+      defaults: { salesLedger: w.salesLedger, godown: w.godown, taxLedgers },
+    }),
+    // Where TallyPrime numbers sales itself (1, 2, 3...) the number is only known once it has the voucher.
+    nextInvoiceNumber: tallyNumbers(getSnapshot()) ? 'Auto' : await previewNumber('invoice'),
+    tallyWrite: w.enabled,
+  });
 }));
 
 app.get('/api/entries', (req, res) => {

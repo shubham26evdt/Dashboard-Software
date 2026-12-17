@@ -18,11 +18,14 @@
     "mock-whatsapp": "node mock-whatsapp/server.js",
     "installer": "node installer/build.mjs",
     "share": "node scripts/share.js",
-    "verify-tally": "node scripts/verify-tally.js"
+    "verify-tally": "node scripts/verify-tally.js",
+    "connector": "node connector/agent.js",
+    "connector-installer": "node installer/build-connector.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@electric-sql/pglite-socket": "^0.3.3",
+    "@fontsource/lato": "^5.3.1",
     "@fontsource/manrope": "^5.1.0",
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
@@ -36,6 +39,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.0",
+    "jspdf": "^2.5.2",
     "vite": "^5.4.11"
   }
 }

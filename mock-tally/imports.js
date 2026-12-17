@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { XMLParser } from 'fast-xml-parser';
 import { addDays, allLedgers, groupBalances, stockSummary } from './data.js';
 
-const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'mock-tally-state.json');
+// MOCK_TALLY_STATE keeps a test run's books somewhere else, so they do not end up in the next demo.
+const FILE = process.env.MOCK_TALLY_STATE || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'mock-tally-state.json');
 
 const empty = () => ({ nextId: 1000, vouchers: [], ledgers: [], stockItems: [], units: [], stockGroups: [], ledgerEdits: {} });
 let state = empty();
@@ -119,13 +120,23 @@ function importLedger(books, item, action, out) {
   const target = txt(item['@NAME']).trim() || nameOf(item);
   const name = nameOf(item) || target;
   const parent = txt(item.PARENT).trim();
+  // Only what was sent: an alter that leaves a detail out does not wipe it.
+  const sent = Object.fromEntries(
+    Object.entries({
+      address: arr(item['ADDRESS.LIST'])[0]?.ADDRESS,
+      pincode: item.PINCODE,
+      state: item.LEDSTATENAME,
+      country: item.COUNTRYNAME,
+      registrationType: item.GSTREGISTRATIONTYPE,
+    }).filter(([, v]) => v !== undefined).map(([k, v]) => [k, txt(arr(v)[0])]),
+  );
 
   if (/^create$/i.test(action)) {
     if (!name) return out.error('Ledger name is required');
     if (!parent) return out.error(`Parent group of ledger '${name}' is required`);
     if (!groupExists(books, parent)) return out.error(`Group '${parent}' does not exist!`);
     if (hasLedger(books, name)) return out.error(`Ledger '${name}' already exists!`);
-    state.ledgers.push({ name, parent, opening: round2(num(item.OPENINGBALANCE)), gstin: txt(item.PARTYGSTIN), phone: txt(item.LEDGERPHONE) });
+    state.ledgers.push({ name, parent, opening: round2(num(item.OPENINGBALANCE)), gstin: txt(item.PARTYGSTIN), phone: txt(item.LEDGERPHONE), ...sent });
     return out.created();
   }
 
@@ -151,7 +162,9 @@ function importLedger(books, item, action, out) {
   if (!same(name, existing.name) && hasLedger(books, name)) return out.error(`Ledger '${name}' already exists!`);
   for (const v of state.vouchers) for (const e of v.entries) if (same(e.ledger, existing.name)) e.ledger = name;
   for (const v of state.vouchers) if (v.party && same(v.party, existing.name)) v.party = name;
-  Object.assign(existing, { name, parent: parent || existing.parent, opening: item.OPENINGBALANCE !== undefined ? round2(num(item.OPENINGBALANCE)) : existing.opening });
+  Object.assign(existing, { name, parent: parent || existing.parent, opening: item.OPENINGBALANCE !== undefined ? round2(num(item.OPENINGBALANCE)) : existing.opening }, sent);
+  if (item.PARTYGSTIN !== undefined) existing.gstin = txt(item.PARTYGSTIN);
+  if (item.LEDGERPHONE !== undefined) existing.phone = txt(item.LEDGERPHONE);
   return out.altered();
 }
 
@@ -242,6 +255,12 @@ function specFrom(item, id) {
       return { name: txt(l.STOCKITEMNAME).trim(), dir, qty, unit, amount: round2(num(l.AMOUNT)) };
     }),
   );
+  // An item invoice keeps the sales ledger inside each stock line.
+  for (const line of arr(item['ALLINVENTORYENTRIES.LIST'])) {
+    for (const a of arr(line['ACCOUNTINGALLOCATIONS.LIST'])) {
+      entries.push({ ledger: txt(a.LEDGERNAME).trim(), amount: round2(num(a.AMOUNT)), allocations: [], bankType: '' });
+    }
+  }
   return {
     id,
     type,
@@ -253,6 +272,7 @@ function specFrom(item, id) {
     entries,
     inventory,
     cancelled: false,
+    optional: /^yes$/i.test(txt(item.ISOPTIONAL).trim()),
   };
 }
 
@@ -278,6 +298,7 @@ const findVoucher = (item) => {
   const type = txt(item['@VCHTYPE']) || txt(item.VOUCHERTYPENAME);
   const number = txt(item['@TAGVALUE']).trim() || txt(item.VOUCHERNUMBER).trim();
   const date = txt(item['@DATE']).trim() || txt(item.DATE).trim();
+  if (/^masterid$/i.test(txt(item['@TAGNAME']).trim())) return state.vouchers.find((v) => String(v.id) === number);
   return state.vouchers.find((v) => same(v.type, type) && same(v.number, number) && (!date || v.date === date));
 };
 
@@ -389,7 +410,8 @@ export function applyState(books) {
     const date = toDate(spec.date);
     const partyEntry = spec.entries.find((e) => e.ledger === spec.party) ?? spec.entries.find((e) => e.allocations.length);
     const allocations = (partyEntry?.allocations ?? []).map((a) => ({ ref: a.ref, amount: Math.abs(a.amount), type: a.type }));
-    const amount = round2(spec.entries.filter((e) => e.amount > 0).reduce((s, e) => s + e.amount, 0)) || round2(spec.inventory.reduce((s, l) => s + Math.abs(l.amount), 0));
+    // What the party owes, when there is a party line (a negative round-off would skew a plain total).
+    const amount = Math.abs(partyEntry?.amount ?? 0) || round2(spec.entries.filter((e) => e.amount > 0).reduce((s, e) => s + e.amount, 0)) || round2(spec.inventory.reduce((s, l) => s + Math.abs(l.amount), 0));
     const mode = spec.entries.map((e) => e.bankType).find(Boolean);
 
     books.vouchers.push({
@@ -405,8 +427,9 @@ export function applyState(books) {
       entries: spec.entries,
       imported: true,
       cancelled: spec.cancelled,
+      optional: spec.optional,
     });
-    if (spec.cancelled) continue;
+    if (spec.cancelled || spec.optional) continue; // neither touches a balance
 
     for (const a of partyEntry?.allocations ?? []) {
       const days = a.days || 0;
@@ -423,7 +446,7 @@ export function applyState(books) {
     }
     for (const l of spec.inventory) {
       if (l.dir === 'in') books.imports.stockMoves.set(l.name, (books.imports.stockMoves.get(l.name) ?? 0) + l.qty);
-      else if (l.dir === 'out') books.imports.stockMoves.set(l.name, (books.imports.stockMoves.get(l.name) ?? 0) - l.qty);
+      else if (l.dir === 'out' || (spec.type === 'Sales' && l.dir === 'order')) books.imports.stockMoves.set(l.name, (books.imports.stockMoves.get(l.name) ?? 0) - l.qty);
     }
   }
   books.receivables = books.receivables.filter((b) => b.amount > 0);

@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
+import { BridgeError, bridge } from '../agent/bridge.js';
 
 // Tags Tally may return once or many times; always parse them as arrays so a
 // single bill / group / voucher does not turn into a bare object.
@@ -72,6 +73,29 @@ function collectLineErrors(node, out = [], depth = 0) {
 
 /** POSTs the XML and returns the parsed document (no checks on what TallyPrime answered). */
 async function exchange(xml, { url, timeoutMs }) {
+  let text;
+  if (bridge.enabled) {
+    // The Tally Connector on the Tally PC makes the call and sends TallyPrime's answer back.
+    try {
+      text = decode(await bridge.request(xml, timeoutMs));
+    } catch (err) {
+      throw err instanceof BridgeError ? new TallyError(err.message, { code: err.code }) : err;
+    }
+  } else {
+    text = await fetchText(xml, { url, timeoutMs });
+  }
+
+  let doc;
+  try {
+    doc = parser.parse(sanitizeXml(text));
+  } catch (err) {
+    throw new TallyError(`TallyPrime sent a response that is not valid XML: ${err.message}`, { code: 'PARSE', cause: err });
+  }
+  return doc;
+}
+
+/** POSTs the XML to TallyPrime itself and returns its answer as text. */
+async function fetchText(xml, { url, timeoutMs }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let text;
@@ -106,14 +130,7 @@ async function exchange(xml, { url, timeoutMs }) {
   } finally {
     clearTimeout(timer);
   }
-
-  let doc;
-  try {
-    doc = parser.parse(sanitizeXml(text));
-  } catch (err) {
-    throw new TallyError(`TallyPrime sent a response that is not valid XML: ${err.message}`, { code: 'PARSE', cause: err });
-  }
-  return doc;
+  return text;
 }
 
 /**
@@ -143,9 +160,16 @@ const plain = (v) => String(typeof v === 'object' ? v?.['#text'] ?? '' : v ?? ''
 export async function tallyImport(xml, opts) {
   const doc = await exchange(xml, opts);
   const lineErrors = collectLineErrors(doc);
-  const data = doc.RESPONSE ?? doc.ENVELOPE?.BODY?.DATA ?? {};
+  // TallyPrime itself nests a voucher import's counters one level deeper, under <IMPORTRESULT>.
+  const body = doc.ENVELOPE?.BODY?.DATA;
+  const nested = [body?.IMPORTRESULT].flat()[0];
+  const data = doc.RESPONSE ?? nested ?? body ?? {};
   const fail = (message, code = 'LINEERROR') => {
-    throw new TallyError(`TallyPrime: ${message}`, { code });
+    // TallyPrime without a licence words its date limit as a missing date.
+    const clear = /voucher date is missing/i.test(message)
+      ? 'it did not accept the voucher date. TallyPrime without a licence (Educational mode) only takes vouchers dated the 1st, 2nd or 31st of a month. Change the date, or activate the licence.'
+      : message;
+    throw new TallyError(`TallyPrime: ${clear}`, { code });
   };
 
   if (typeof data === 'string' && data.trim()) fail(data.trim(), 'RESPONSE'); // e.g. "DESC not found"
@@ -157,14 +181,15 @@ export async function tallyImport(xml, opts) {
     cancelled: count(counters.CANCELLED),
     ignored: count(counters.IGNORED),
     errors: count(counters.ERRORS),
+    exceptions: count(counters.EXCEPTIONS), // how TallyPrime itself reports a record it would not take
     lastVchId: plain(counters.LASTVCHID),
     vchNumber: plain(counters.VCHNUMBER),
   };
-  if (lineErrors.length || result.errors > 0) {
+  if (lineErrors.length || result.errors > 0 || result.exceptions > 0) {
     fail([...new Set(lineErrors)].join(' ') || 'it did not accept the entry (the details are in Tally.imp in the TallyPrime folder)');
   }
-  if (!(result.created || result.altered || result.deleted || result.cancelled) && result.ignored) {
-    fail('it ignored the entry, which usually means it already exists');
+  if (!(result.created || result.altered || result.deleted || result.cancelled || count(counters.COMBINED))) {
+    fail(result.ignored ? 'it ignored the entry, which usually means it already exists' : 'it did not save the entry, and gave no reason');
   }
   return result;
 }

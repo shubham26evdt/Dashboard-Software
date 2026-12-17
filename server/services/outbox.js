@@ -15,7 +15,7 @@
 import { EventEmitter } from 'node:events';
 import { config } from '../config.js';
 import { createHash } from 'node:crypto';
-import { customerForTally, customersToSend, deleteEntry, getEntry, listEntries, reserveNumber, setCustomerTally, updateEntry } from '../store/db.js';
+import { customerForTally, customersToSend, deleteEntry, getEntry, lastNumber, listEntries, reserveNumber, setCustomerTally, updateEntry } from '../store/db.js';
 import { dropLines, getLine, learnRule, lineCounts, linesOf, maxNumber, updateLine } from '../store/bank.js';
 import { BANK_LINE_PREFIX, VOUCHER_KINDS, forgetLedgerNames, isPostable, isRejection, removeEntry, sendBankLine, sendCustomerDetails, sendEntry } from '../tally/post.js';
 import { payeeKey } from './bankMatch.js';
@@ -123,6 +123,15 @@ async function nextNumber(entry) {
     .map((e) => (e.number?.startsWith(`${prefix}-`) ? Number(e.number.slice(prefix.length + 1)) : NaN))
     .filter(Number.isFinite);
   return `${prefix}-${String(await reserveNumber(prefix, Math.max(0, ...used))).padStart(4, '0')}`;
+}
+
+/** The number the next new entry of this kind is expected to get (shown on the form; not reserved). */
+export async function previewNumber(kind) {
+  const { prefix } = VOUCHER_KINDS[kind];
+  const used = listEntries(kind)
+    .map((e) => (e.number?.startsWith(`${prefix}-`) ? Number(e.number.slice(prefix.length + 1)) : NaN))
+    .filter(Number.isFinite);
+  return `${prefix}-${String(Math.max(await lastNumber(prefix), 0, ...used) + 1).padStart(4, '0')}`;
 }
 
 /** True for a number the dashboard handed out itself (as opposed to one a person typed). */
@@ -236,6 +245,10 @@ async function attempt(id) {
   if (entry.kind === 'bank-statements') return attemptStatement(entry);
 
   const tries = (entry.tallyTries || 0) + 1;
+  // A first send that never got an answer may have got through: look before creating it again. Decided before
+  // this attempt is written down, because updateEntry changes `entry` itself: asked afterwards, every first
+  // send looked like a retry and could take over a record TallyPrime already had.
+  const adopt = !entry.tallyId && (entry.tallyTries || 0) > 0 && entry.status !== 'error';
   // The attempt is written down before anything is sent: if the server stops half-way, the next try knows the
   // entry may already be in TallyPrime and looks for it instead of creating it twice.
   await updateEntry(id, { tallyTries: tries });
@@ -249,12 +262,13 @@ async function attempt(id) {
         throw Object.assign(new Error(`Another ${entry.kind.replace('-', ' ')} already uses the number ${number}. Use a different number.`), { rejection: true });
       }
     }
-    // A first send that never got an answer may have got through: look before creating it again.
-    const adopt = !entry.tallyId && (entry.tallyTries || 0) > 0 && entry.status !== 'error';
     let tallyId;
     for (let round = 0; ; round += 1) {
       try {
-        ({ tallyId } = await sendEntry({ ...entry, number }, { openBills, adopt: adopt && round === 0 }));
+        const sent = await sendEntry({ ...entry, number }, { openBills, adopt: adopt && round === 0 });
+        ({ tallyId } = sent);
+        // TallyPrime may have numbered the voucher itself: the entry shows the same number as the books.
+        if (sent.number && sent.number !== number) number = changes.number = sent.number;
         break;
       } catch (err) {
         // TallyPrime already has a voucher with a number the dashboard handed out (for example one it

@@ -1,0 +1,356 @@
+/* Create Entries > Receipts: the Create Receipt screen (components/ReceiptForm.jsx). */
+
+.rc {
+  display: grid;
+  grid-template-columns: minmax(0, 586px) minmax(0, 1fr);
+  column-gap: clamp(32px, 11vw, 250px);
+  align-items: start;
+  color: #2b2f3a;
+}
+
+.rc h1,
+.rc h2 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 40px;
+  color: var(--ink);
+}
+
+.rc h1 {
+  margin-bottom: 14px;
+}
+
+/* ------------------------------------------------------------ the fields */
+
+.rc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 293px;
+  align-items: start;
+  min-height: 70px;
+}
+
+.rc-row > label {
+  padding-top: 2px;
+  font-size: 16px;
+}
+
+.rc-row > div {
+  min-width: 0;
+}
+
+.rc input:not([type='date']),
+.rc textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d6d9e3;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.rc input:not([type='date']) {
+  height: 40px;
+  padding: 0 14px;
+}
+
+.rc textarea {
+  padding: 9px 14px;
+  resize: vertical;
+}
+
+.rc input:not([type='date']):focus,
+.rc textarea:focus,
+.rc-combo.open input {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px rgba(75, 87, 214, 0.18);
+}
+
+.rc input.bad,
+.rc-combo.bad input {
+  border-color: var(--red);
+}
+
+.rc-err {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--red);
+}
+
+/* dropdowns and the date field: an input with an icon on the right */
+.rc-combo,
+.rc-date {
+  position: relative;
+}
+
+.rc-combo input:not([type='date']),
+.rc-date input:not([type='date']) {
+  padding-right: 40px;
+}
+
+.rc-combo input[readonly],
+.rc-date input[readonly] {
+  cursor: pointer;
+}
+
+.rc-combo > svg,
+.rc-date > svg {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  pointer-events: none;
+  color: #5f6470;
+}
+
+.rc-combo ul {
+  position: absolute;
+  z-index: 30;
+  top: 44px;
+  right: 0;
+  left: 0;
+  max-height: 260px;
+  margin: 0;
+  padding: 5px 0;
+  overflow-y: auto;
+  list-style: none;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+}
+
+.rc-combo li {
+  padding: 8px 15px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.rc-combo li.active {
+  background: var(--blue-soft);
+}
+
+.rc-combo li[aria-selected='true'] {
+  font-weight: 700;
+}
+
+.rc-combo li.none {
+  cursor: default;
+  color: var(--muted);
+}
+
+/* the calendar opens from this hidden input, under the field */
+.rc input.rc-date-native {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rc-toggle {
+  font-size: 14px;
+  line-height: 26px;
+  color: var(--muted);
+}
+
+.rc-toggle button {
+  position: relative;
+  float: left;
+  width: 36px;
+  height: 20px;
+  margin: 3px 12px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #b9bcc6;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.rc-toggle button span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.rc-toggle button.on {
+  background: #3b6cf4;
+}
+
+.rc-toggle button.on span {
+  transform: translateX(16px);
+}
+
+.rc-narration label {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 16px;
+}
+
+.rc-message {
+  margin: 14px 0 0;
+  padding: 9px 13px;
+  border-radius: 6px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 14px;
+}
+
+.rc-actions {
+  display: flex;
+  gap: 15px;
+  margin-top: 37px;
+}
+
+.rc-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 19px;
+  border: 1px solid #d6d9e3;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.rc-cancel {
+  background: #fff;
+  color: inherit;
+}
+
+.rc-actions .rc-submit {
+  border-color: #3b6cf4;
+  background: #3b6cf4;
+  color: #fff;
+}
+
+.rc-actions .rc-submit:hover {
+  border-color: #2a5ae0;
+  background: #2a5ae0;
+}
+
+.rc-actions .rc-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* --------------------------------------------------------- unpaid invoices */
+
+.rc-invoices header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+
+.rc-invoices header button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--brand-navy);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.rc-none {
+  margin: 0;
+  padding: 0 22px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #4b5163;
+}
+
+.rc-table {
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.rc-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.rc-table th,
+.rc-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.rc-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rc-table th {
+  background: var(--surface-2);
+  font-weight: 700;
+}
+
+.rc-table .num {
+  text-align: right;
+}
+
+.rc-table td button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-navy);
+  font: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.rc-table input:not([type='date']) {
+  width: 120px;
+  height: 34px;
+  font-size: 14px;
+  text-align: right;
+}
+
+.rc-totals {
+  margin: 10px 2px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.rc-totals.bad {
+  color: var(--red);
+}
+
+@media (max-width: 1100px) {
+  .rc {
+    grid-template-columns: minmax(0, 586px);
+    row-gap: 40px;
+  }
+}
+
+@media (max-width: 620px) {
+  .rc-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin-bottom: 12px;
+    min-height: 0;
+  }
+}

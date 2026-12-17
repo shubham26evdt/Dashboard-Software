@@ -99,11 +99,16 @@ export function parseBills(envelope, kind, today = startOfDay()) {
     .filter((b) => b.amount > 0);
 }
 
-/** Finds the first array (or single node) stored under `key` anywhere in the tree. */
+/**
+ * Finds the first array (or single node) stored under `key` anywhere in the tree.
+ * TallyPrime puts a block of record COUNTS (<DESC><CMPINFO><VOUCHER>2</VOUCHER><LEDGER>7</LEDGER>...)
+ * before the data, so that block is skipped: otherwise "2" would be found instead of the vouchers.
+ */
 function findAll(node, key, depth = 0) {
   if (!node || typeof node !== 'object' || depth > 8) return [];
   if (node[key] != null) return asArray(node[key]);
-  for (const value of Object.values(node)) {
+  for (const [name, value] of Object.entries(node)) {
+    if (name === 'DESC') continue;
     const found = findAll(value, key, depth + 1);
     if (found.length) return found;
   }
@@ -126,8 +131,9 @@ export function parseCashBank(envelope) {
 const isYes = (node) => /^yes$/i.test(textOf(node).trim());
 
 export function parseVouchers(envelope) {
-  // A cancelled voucher stays in Tally's books with its number, but it counts for nothing.
-  return findAll(envelope, 'VOUCHER').filter((v) => !isYes(v.ISCANCELLED)).map((v) => {
+  // A cancelled voucher stays in Tally's books with its number, and an optional one is waiting there to be
+  // made regular: neither counts for anything.
+  return findAll(envelope, 'VOUCHER').filter((v) => !isYes(v.ISCANCELLED) && !isYes(v.ISOPTIONAL)).map((v) => {
     const party = textOf(v.PARTYLEDGERNAME);
     const entries = [...asArray(v['ALLLEDGERENTRIES.LIST']), ...asArray(v['LEDGERENTRIES.LIST'])];
     const partyEntry = entries.find((e) => textOf(e.LEDGERNAME) === party);
@@ -165,6 +171,8 @@ export function parseVoucherLookup(envelope) {
   return findAll(envelope, 'VOUCHER').map((v) => ({
     type: textOf(v.VOUCHERTYPENAME) || v['@VCHTYPE'] || '',
     number: textOf(v.VOUCHERNUMBER),
+    reference: textOf(v.REFERENCE),
+    masterId: textOf(v.MASTERID).trim(),
     date: isoDate(parseTallyDate(v.DATE)),
     amount: Math.abs(parseAmount(v.AMOUNT)),
     cancelled: isYes(v.ISCANCELLED),

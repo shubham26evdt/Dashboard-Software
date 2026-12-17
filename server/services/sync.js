@@ -8,6 +8,7 @@
 
 import { EventEmitter } from 'node:events';
 import { config } from '../config.js';
+import { OFFLINE, connectorInfo, connectorPolicy } from '../agent/bridge.js';
 import { tallyRequest } from '../tally/client.js';
 import { requests } from '../tally/requests.js';
 import {
@@ -51,8 +52,20 @@ let status = {
 const round2 = (n) => Math.round(n * 100) / 100;
 const sum = (list) => round2(list.reduce((s, x) => s + x.amount, 0));
 
+/** How often to sync, and whether to at all. With the Tally Connector, its window decides ("Auto sync", "Sync every N minutes"). */
+const syncPolicy = () => (config.connector.enabled ? connectorPolicy() : { auto: true, intervalMs: config.syncIntervalMs });
+
 export const getSnapshot = () => snapshot;
-export const getStatus = () => ({ ...status, syncing: Boolean(inflight) });
+export function getStatus() {
+  const current = { ...status, syncIntervalMs: syncPolicy().intervalMs, syncing: Boolean(inflight) };
+  // A connector that has gone quiet means TallyPrime is out of reach now, whatever the last sync said
+  // (with a long sync interval the next sync could be a long way off).
+  if (config.connector.enabled && !connectorInfo().online) {
+    current.connected = false;
+    current.lastError = current.lastError ?? OFFLINE;
+  }
+  return current;
+}
 
 export function totalsOf(snap) {
   const receivables = sum(snap.receivables);
@@ -173,8 +186,10 @@ export function syncNow() {
 /** Polls every SYNC_INTERVAL_MS; retries sooner (≤ 5 s) while disconnected. */
 export function startSyncLoop() {
   const tick = async () => {
-    const result = await syncNow();
-    const delay = result.ok ? config.syncIntervalMs : Math.min(config.syncIntervalMs, 5000);
+    const { auto, intervalMs } = syncPolicy();
+    // With Auto sync off, only people ask for a sync (the connector's "Sync now"), except to fill an empty dashboard.
+    const result = auto || !snapshot ? await syncNow() : { ok: true };
+    const delay = result.ok ? (auto ? intervalMs : 5000) : Math.min(intervalMs, 5000);
     timer = setTimeout(tick, delay);
   };
   tick();

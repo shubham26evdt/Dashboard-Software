@@ -123,7 +123,7 @@ export const requests = {
       type: 'Voucher',
       // AllLedgerEntries brings bill allocations (invoice refs) and bank
       // allocations (payment mode) for receipts.
-      fetch: ['Date', 'VoucherTypeName', 'VoucherNumber', 'Reference', 'PartyLedgerName', 'Amount', 'IsCancelled', 'AllLedgerEntries'],
+      fetch: ['Date', 'VoucherTypeName', 'VoucherNumber', 'Reference', 'PartyLedgerName', 'Amount', 'IsCancelled', 'IsOptional', 'AllLedgerEntries'],
       vars: { SVFROMDATE: tallyDateParam(from), SVTODATE: tallyDateParam(to) },
     }),
 
@@ -209,6 +209,21 @@ export const requests = {
   // Every ledger name, for the suggestions in the entry forms.
   ledgerNames: (opts) => collectionRequest('DashLedgerNames', { ...opts, type: 'Ledger', fetch: ['Name', 'Parent'] }),
 
+  // For the sales invoice screen: the account groups (to tell a sales or tax ledger from the rest),
+  // the godowns, and the voucher types made under Sales.
+  groups: (opts) => collectionRequest('DashGroups', { ...opts, type: 'Group', fetch: ['Name', 'Parent'] }),
+
+  godownNames: (opts) => collectionRequest('DashGodowns', { ...opts, type: 'Godown', fetch: ['Name'] }),
+
+  salesVoucherTypes: (opts) =>
+    collectionRequest('DashSalesVoucherTypes', {
+      ...opts,
+      type: 'VoucherType',
+      fetch: ['Name', 'Parent'],
+      filters: ['DashIsSalesType'],
+      formulae: { DashIsSalesType: '$Parent = "Sales"' },
+    }),
+
   stockItemByName: (name, opts) =>
     collectionRequest('DashStockItemByName', {
       ...opts,
@@ -240,9 +255,21 @@ export const requests = {
     collectionRequest('DashVoucherByNumber', {
       ...opts,
       type: 'Voucher',
-      fetch: ['Date', 'VoucherTypeName', 'VoucherNumber', 'Amount', 'IsCancelled'],
+      fetch: ['Date', 'VoucherTypeName', 'VoucherNumber', 'Reference', 'MasterID', 'Amount', 'IsCancelled'],
       filters: ['DashIsThisVoucher'],
-      formulae: { DashIsThisVoucher: `$VoucherNumber = "${formulaText(number)}" AND $VoucherTypeName = "${formulaText(type)}"` },
+      // The reference keeps the dashboard's number when TallyPrime numbers the voucher itself.
+      formulae: { DashIsThisVoucher: `($VoucherNumber = "${formulaText(number)}" OR $Reference = "${formulaText(number)}") AND $VoucherTypeName = "${formulaText(type)}"` },
+      vars: { SVFROMDATE: tallyDateParam(from), SVTODATE: tallyDateParam(to) },
+    }),
+
+  // One voucher by TallyPrime's own id, to learn the number it was given.
+  voucherByMasterId: ({ id, from, to, ...opts }) =>
+    collectionRequest('DashVoucherByMasterId', {
+      ...opts,
+      type: 'Voucher',
+      fetch: ['Date', 'VoucherTypeName', 'VoucherNumber', 'Reference', 'MasterID'],
+      filters: ['DashIsThisId'],
+      formulae: { DashIsThisId: `$MasterId = ${Number(id) || 0}` },
       vars: { SVFROMDATE: tallyDateParam(from), SVTODATE: tallyDateParam(to) },
     }),
 

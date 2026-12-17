@@ -12,8 +12,21 @@ internal static class Program
 {
     private static int Main()
     {
-        Console.Title = "Tally Dashboard - Setup";
-        string work = Path.Combine(Path.GetTempPath(), "TallyDashboardSetup-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        // Which package is inside. The dashboard's setup has no package.txt; the Tally Connector's says
+        // "TallyConnector-Setup|Tally Connector - Setup" (folder inside the zip | window title).
+        string folder = "TallyDashboard-Setup";
+        string title = "Tally Dashboard - Setup";
+        using (Stream info = Assembly.GetExecutingAssembly().GetManifestResourceStream("package.txt"))
+        {
+            if (info != null)
+            {
+                string[] parts = new StreamReader(info).ReadToEnd().Trim().Split('|');
+                if (parts.Length == 2) { folder = parts[0].Trim(); title = parts[1].Trim(); }
+            }
+        }
+
+        Console.Title = title;
+        string work = Path.Combine(Path.GetTempPath(), folder.Replace("-", "") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         try
         {
             Console.WriteLine();
@@ -29,7 +42,7 @@ internal static class Program
             Unpack(zip, work);
             File.Delete(zip);
 
-            string bat = Path.Combine(work, "TallyDashboard-Setup", "Install.bat");
+            string bat = Path.Combine(work, folder, "Install.bat");
             if (!File.Exists(bat))
             {
                 Console.WriteLine("  The setup file looks damaged (Install.bat is missing). Please download it again.");

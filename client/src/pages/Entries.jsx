@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, ChevronRight, ClipboardPen, Inbox, Loader2, PencilLine, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowUp, ChevronRight, ClipboardPen, Inbox, Loader2, PencilLine, Plus, Search, Share2, Trash2 } from 'lucide-react';
 import { confirmDeleteEntry, formatAmount, formatDay, formatMoney2, formatRupees, formatTallyDay, getEntries, sortRows, useLiveData, useToast } from '../lib.js';
 import { ENTRY_KINDS, STATUS_LABEL } from '../entries/config.js';
 import { SelectBox, SortTh, Toast, WhatsAppIcon } from '../components/ui.jsx';
 import ShareMenu from '../components/ShareMenu.jsx';
+import ShareInvoiceModal from '../components/ShareInvoiceModal.jsx';
 import EntryForm from '../components/EntryForm.jsx';
+import ReceiptForm from '../components/ReceiptForm.jsx';
+import LedgerForm from '../components/LedgerForm.jsx';
+import InvoicePage from '../entries/InvoicePage.jsx';
 import Fab from '../components/Fab.jsx';
 import '../sales.css';
 import '../entries.css';
@@ -27,8 +31,9 @@ export function useEntryList(kind, notify) {
     setForm(null);
   }, []);
 
+  const Form = kind === 'ledger' ? LedgerForm : kind === 'invoice' ? InvoicePage : EntryForm;
   const host = form ? (
-    <EntryForm
+    <Form
       key={form.key}
       kind={kind}
       entry={form.entry}
@@ -135,6 +140,8 @@ function SearchBox({ value, onChange, placeholder, className = '' }) {
 /** "Created Invoice": invoices entered in the dashboard. Shown on Sales > Invoices and on Create Entries > Invoice. */
 export function InvoiceEntriesTable({ list, filters, notify }) {
   const { entries, error, edit } = list;
+  const [sharing, setSharing] = useState(null); // the invoice whose "Share Invoice" window is open
+  const stopSharing = useCallback(() => setSharing(null), []);
   const rows = useMemo(() => {
     if (!entries) return [];
     const q = filters.query.trim().toLowerCase();
@@ -180,7 +187,9 @@ export function InvoiceEntriesTable({ list, filters, notify }) {
                 <Chip status={e.status} entry={e} />
               </td>
               <td>
-                <ShareButton entry={e} kind="invoice" notify={notify} />
+                <button type="button" className="en-share" onClick={() => setSharing(e)} aria-haspopup="dialog" aria-label={`Share invoice for ${e.party}`}>
+                  <Share2 size={15} /> Share
+                </button>
               </td>
               <td>
                 <button type="button" className="en-einvoice" onClick={() => notify('E-invoicing needs a GST portal login, which is not set up here yet.', 'red')}>
@@ -198,6 +207,7 @@ export function InvoiceEntriesTable({ list, filters, notify }) {
           )}
         </tbody>
       </table>
+      {sharing && <ShareInvoiceModal entry={sharing} onClose={stopSharing} notify={notify} />}
     </div>
   );
 }
@@ -360,10 +370,11 @@ export function EntryLedgers() {
 
 export function EntryReceipts() {
   const [toast, notify] = useToast();
-  const list = useEntryList('receipts', notify);
+  const { entries, error, reload } = useEntryList('receipts', notify);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
-  const { entries, error, edit, reload } = list;
+  const [form, setForm] = useState(null); // the receipt screen, in place of the list: {} new, { entry } to edit
+  const edit = (entry) => setForm({ entry });
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -380,11 +391,31 @@ export function EntryReceipts() {
     }
   }
 
+  if (form) {
+    return (
+      <div className="page sales-page en-receipts">
+        <ReceiptForm
+          key={form.entry?.id ?? 'new'}
+          entry={form.entry}
+          onCancel={() => setForm(null)}
+          onChanged={reload}
+          onSaved={(message, tone) => {
+            reload();
+            notify(message, tone);
+            setForm(null);
+          }}
+        />
+        <Fab />
+        <Toast toast={toast} />
+      </div>
+    );
+  }
+
   return (
     <div className="page sales-page en-receipts">
       <div className="en-receipts-head">
         <h1 className="en-title-light">Receipts</h1>
-        <button type="button" className="en-btn-blue" onClick={() => list.create()}>
+        <button type="button" className="en-btn-blue" onClick={() => setForm({})}>
           Create Receipt
         </button>
       </div>
@@ -426,6 +457,7 @@ export function EntryReceipts() {
                   <td>{(e.details.invoices ?? []).length}</td>
                   <td>
                     <Chip status={e.status} entry={e} />
+                    {e.details.regular === false && <small className="en-sub">Optional voucher</small>}
                   </td>
                   <td>
                     <span className="en-actions">
@@ -453,7 +485,6 @@ export function EntryReceipts() {
           </table>
         </div>
       )}
-      {list.host}
       <Fab />
       <Toast toast={toast} />
     </div>

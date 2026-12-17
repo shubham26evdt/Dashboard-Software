@@ -46,7 +46,7 @@ function outcome(cfg, saved, verb) {
 }
 
 /**
- * The form behind every "Create ..." button. With `entry` it edits that entry (and can delete it);
+ * The form behind the "Create ..." buttons (invoices and ledgers have screens of their own). With `entry` it edits that entry (and can delete it);
  * `preset` fills a new one, for example the name of an uploaded bill. Saving also sends the entry to
  * TallyPrime; if TallyPrime refuses it, the form stays open with the reason so it can be fixed.
  * `onClose` must stay the same function between renders, or the dialog would grab the keyboard focus

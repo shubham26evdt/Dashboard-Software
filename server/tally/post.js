@@ -9,6 +9,7 @@
 // or any ledger the user typed is never invented, because a typo would pollute the books.
 
 import { config } from '../config.js';
+import { computeInvoice, hasRows } from '../shared/invoice.js';
 import { TallyError, tallyImport, tallyRequest } from './client.js';
 import { parseMasters, parseVoucherLookup } from './parse.js';
 import { escapeXml, importMastersRequest, importVouchersRequest, requests } from './requests.js';
@@ -106,7 +107,13 @@ async function ensureUnit(unit) {
   const xml =
     `<UNIT NAME="${attr(unit)}" ACTION="Create">${tag('NAME', unit)}${tag('ORIGINALNAME', unit)}` +
     '<ISSIMPLEUNIT>Yes</ISSIMPLEUNIT><DECIMALPLACES>0</DECIMALPLACES></UNIT>';
-  await importIt(importMastersRequest(xml, company()));
+  try {
+    await importIt(importMastersRequest(xml, company()));
+  } catch (err) {
+    // Some TallyPrime releases will not take a new unit this way.
+    if (!isRejection(err)) throw err;
+    throw new PostError(`Unit "${unit}" is not in TallyPrime and could not be created from here. Create it in TallyPrime (Create > Unit), then send this again.`);
+  }
 }
 
 async function ensureStockGroup(group) {
@@ -116,22 +123,39 @@ async function ensureStockGroup(group) {
   await importIt(importMastersRequest(xml, company()));
 }
 
-async function voucherExists(type, number, date) {
+/** The voucher of this type and date that carries `number` (as its number or its reference), or undefined. */
+async function findVoucher(type, number, date) {
   assertName(number, 'The voucher number');
   const day = localDate(date);
   const found = parseVoucherLookup(await ask(requests.voucherByNumber({ type, number, from: day, to: day, ...company() })));
-  return found.some((v) => same(v.type, type) && same(v.number, number) && !v.cancelled);
+  return found.find((v) => same(v.type, type) && !v.cancelled && (same(v.number, number) || same(v.reference ?? '', number)));
 }
 
-let ledgerNameCache = { at: 0, names: null };
+const voucherExists = async (type, number, date) => Boolean(await findVoucher(type, number, date));
 
-/** Every ledger name in TallyPrime, for the suggestions in the entry forms (cached for a short while). */
-export async function listLedgerNames() {
-  if (ledgerNameCache.names && Date.now() - ledgerNameCache.at < 30_000) return ledgerNameCache.names;
-  const names = parseMasters(await ask(requests.ledgerNames(company())), 'LEDGER').map((l) => l.name);
-  ledgerNameCache = { at: Date.now(), names };
-  return names;
+/** The number TallyPrime gave the voucher with this id, or '' when it cannot be read. */
+async function numberOf(id, date) {
+  const day = localDate(date);
+  const found = parseVoucherLookup(await ask(requests.voucherByMasterId({ id, from: day, to: day, ...company() })));
+  return found.find((v) => v.masterId === String(id))?.number ?? '';
 }
+
+let ledgerCache = { at: 0, list: null };
+
+/** Every ledger in TallyPrime (name and group), cached for a short while. */
+export async function listLedgers() {
+  if (ledgerCache.list && Date.now() - ledgerCache.at < 30_000) return ledgerCache.list;
+  const list = parseMasters(await ask(requests.ledgerNames(company())), 'LEDGER');
+  ledgerCache = { at: Date.now(), list };
+  return list;
+}
+
+/** Every ledger name in TallyPrime, for the suggestions in the entry forms. */
+export const listLedgerNames = async () => (await listLedgers()).map((l) => l.name);
+
+export const listGroups = async () => parseMasters(await ask(requests.groups(company())), 'GROUP');
+export const listGodowns = async () => parseMasters(await ask(requests.godownNames(company())), 'GODOWN');
+export const listSalesVoucherTypes = async () => parseMasters(await ask(requests.salesVoucherTypes(company())), 'VOUCHERTYPE');
 /** The bank ledgers of the company (the ledgers under Bank Accounts and Bank OD A/c). */
 export async function listBankLedgers() {
   const names = [];
@@ -142,15 +166,16 @@ export async function listBankLedgers() {
 }
 
 export const forgetLedgerNames = () => {
-  ledgerNameCache = { at: 0, names: null };
+  ledgerCache = { at: 0, list: null };
 };
 
 // ------------------------------------------------------------------- vouchers
 
-function ledgerLine(name, amount, { party = false, allocations = '', bank = '' } = {}) {
+function ledgerLine(name, amount, { party = false, allocations = '', bank = '', extra = '' } = {}) {
   return (
     '<LEDGERENTRIES.LIST>' +
     tag('LEDGERNAME', name) +
+    extra +
     tag('ISDEEMEDPOSITIVE', amount < 0 ? 'Yes' : 'No') +
     (party ? '<ISPARTYLEDGER>Yes</ISPARTYLEDGER>' : '') +
     tag('AMOUNT', money(amount)) +
@@ -166,7 +191,7 @@ const bill = (name, type, amount, days = 0) =>
 /** The days of credit between the voucher date and its due date (the bill's credit period). */
 const creditDays = (entry) => (entry.details?.dueDate && entry.details.dueDate > entry.date ? daysBetween(entry.date, entry.details.dueDate) : 0);
 
-const BANK_TYPE = { 'NEFT / RTGS': 'e-Fund Transfer', 'Cheque / DD': 'Cheque/DD', UPI: 'Others', Others: 'Others' };
+const BANK_TYPE = { 'Bank Transfer': 'e-Fund Transfer', Cheque: 'Cheque/DD', 'NEFT / RTGS': 'e-Fund Transfer', 'Cheque / DD': 'Cheque/DD', UPI: 'Others', Others: 'Others' };
 
 function inventoryLine(tagName, item, qty, amount, { order = '' } = {}) {
   const q = ` ${qty} ${item.unit}`;
@@ -198,6 +223,120 @@ const needs = (entry, ...fields) => {
   }
 };
 
+/** A block of lines TallyPrime keeps as a list: an address, delivery terms, the description of an item. */
+function textList(name, value) {
+  const rows = String(value ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
+  return rows.length ? `<${name}.LIST TYPE="String">${rows.map((r) => tag(name, r)).join('')}</${name}.LIST>` : '';
+}
+const maybe = (name, value) => (String(value ?? '').trim() ? tag(name, String(value).trim()) : '');
+const maybeDate = (name, iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso ?? '') ? tag(name, ymd(iso)) : '');
+const block = (name, inner) => (inner ? `<${name}>${inner}</${name}>` : '');
+
+/** Buyer, consignee, order and dispatch details of a sales invoice, in TallyPrime's tags. */
+function invoiceHeader({ party, details = {} }) {
+  const buyer = details.buyer ?? { address: details.address, gstin: details.gstin };
+  const ship = details.ship ?? buyer; // no separate consignee: the goods go to the buyer
+  const { order = {}, dispatch = {} } = details;
+
+  return (
+    tag('BASICBASEPARTYNAME', party) +
+    maybe('PARTYMAILINGNAME', buyer.mailingName || buyer.name) +
+    textList('ADDRESS', buyer.address) +
+    maybe('STATENAME', buyer.state) +
+    maybe('PARTYPINCODE', buyer.pincode) +
+    maybe('COUNTRYOFRESIDENCE', buyer.country) +
+    maybe('PARTYGSTIN', buyer.gstin) +
+    maybe('GSTREGISTRATIONTYPE', buyer.registrationType) +
+    maybe('PLACEOFSUPPLY', buyer.placeOfSupply) +
+    tag('BASICBUYERNAME', ship.name || party) +
+    textList('BASICBUYERADDRESS', ship.address) +
+    maybe('CONSIGNEEMAILINGNAME', ship.mailingName) +
+    maybe('CONSIGNEESTATENAME', ship.state) +
+    maybe('CONSIGNEEPINCODE', ship.pincode) +
+    maybe('CONSIGNEEGSTIN', ship.gstin) +
+    block('INVOICEORDERLIST.LIST', maybeDate('BASICORDERDATE', order.date) + maybe('BASICPURCHASEORDERNO', order.number)) +
+    maybe('BASICDUEDATEOFPYMT', order.terms) +
+    maybe('BASICORDERREF', order.reference) +
+    textList('BASICORDERTERMS', order.deliveryTerms) +
+    block('INVOICEDELNOTES.LIST', maybeDate('BASICSHIPPINGDATE', dispatch.noteDate) + maybe('BASICSHIPDELIVERYNOTE', dispatch.noteNo)) +
+    maybe('BASICSHIPDOCUMENTNO', dispatch.docNo) +
+    maybe('BASICSHIPPEDBY', dispatch.through) +
+    maybe('BASICFINALDESTINATION', dispatch.destination) +
+    maybe('EICHECKPOST', dispatch.carrier) +
+    maybe('BILLOFLADINGNO', dispatch.billNo) +
+    maybeDate('BILLOFLADINGDATE', dispatch.billDate) +
+    maybe('BASICSHIPVESSELNO', dispatch.vehicle)
+  );
+}
+
+/**
+ * A sales invoice with lines: TallyPrime's "item invoice". Each stock line carries its own share of the
+ * sales ledger; then the party, the service ledgers, the taxes, the other ledgers and the round-off.
+ */
+async function salesInvoice(entry, days) {
+  const { party, number, details } = entry;
+  const own = { cgst: W.cgstLedger, sgst: W.sgstLedger, igst: W.igstLedger };
+  const t = computeInvoice(details, own);
+  const sales = String(details.salesLedger || W.salesLedger).trim();
+  const items = new Map();
+  for (const row of t.stock) if (!items.has(row.item)) items.set(row.item, await stockItem(row.item));
+
+  const stockLines = t.stock.map((row) => {
+    const item = items.get(row.item);
+    const q = ` ${row.qty} ${item.unit}`;
+    // TallyPrime keeps a line discount as a percentage, so a discount in rupees is turned into one.
+    const percent = row.discMode === 'amt' ? Math.round((row.discount / row.gross) * 1e6) / 1e4 : row.disc;
+    return (
+      '<ALLINVENTORYENTRIES.LIST>' +
+      tag('STOCKITEMNAME', item.name) +
+      textList('BASICUSERDESCRIPTION', row.description) +
+      maybe('GSTHSNNAME', row.hsn) +
+      '<ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>' +
+      tag('RATE', `${money(row.rate)}/${item.unit}`) +
+      (row.discount ? tag('DISCOUNT', percent) : '') +
+      tag('AMOUNT', money(row.net)) +
+      tag('ACTUALQTY', q) +
+      tag('BILLEDQTY', q) +
+      '<BATCHALLOCATIONS.LIST>' +
+      tag('GODOWNNAME', row.godown || W.godown) +
+      tag('BATCHNAME', 'Primary Batch') +
+      tag('AMOUNT', money(row.net)) +
+      tag('ACTUALQTY', q) +
+      tag('BILLEDQTY', q) +
+      '</BATCHALLOCATIONS.LIST>' +
+      `<ACCOUNTINGALLOCATIONS.LIST>${tag('LEDGERNAME', sales)}<ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>${tag('AMOUNT', money(row.net))}</ACCOUNTINGALLOCATIONS.LIST>` +
+      '</ALLINVENTORYENTRIES.LIST>'
+    );
+  });
+
+  // Only the ledgers the connector picks on its own are created; one the user chose must exist already.
+  const isOwn = (name) => Object.values(own).some((n) => same(n, name));
+  const salesGroup = (name) => (same(name, W.salesLedger) ? 'Sales Accounts' : undefined);
+  const taxes = t.taxes.filter((x) => x.amount);
+
+  return {
+    view: 'Invoice Voucher View',
+    party,
+    ledgers: [
+      { name: party, role: 'Customer' },
+      ...(t.stock.length ? [{ name: sales, role: 'Sales ledger', create: salesGroup(sales) }] : []),
+      ...t.services.map((s) => ({ name: s.ledger, role: 'Service ledger', create: salesGroup(s.ledger) })),
+      ...taxes.map((x) => ({ name: x.ledger, role: 'Tax ledger', create: isOwn(x.ledger) ? 'Duties & Taxes' : undefined })),
+      ...t.others.map((o) => ({ name: o.ledger, role: 'Ledger' })),
+      ...(t.roundOff ? [{ name: W.roundOffLedger, role: 'Round off ledger', create: 'Indirect Expenses' }] : []),
+    ],
+    inner:
+      invoiceHeader(entry) +
+      '<ISINVOICE>Yes</ISINVOICE>' +
+      stockLines.join('') +
+      ledgerLine(party, -t.total, { party: true, allocations: bill(number, 'New Ref', -t.total, days) }) +
+      t.services.map((s) => ledgerLine(s.ledger, s.net, { extra: textList('BASICUSERDESCRIPTION', s.description) + maybe('GSTHSNNAME', s.hsn) })).join('') +
+      taxes.map((x) => ledgerLine(x.ledger, x.amount)).join('') +
+      t.others.map((o) => ledgerLine(o.ledger, o.amount)).join('') +
+      (t.roundOff ? ledgerLine(W.roundOffLedger, t.roundOff) : ''),
+  };
+}
+
 /**
  * What one entry needs and the body of its voucher:
  * { view, party, reference, lines, ledgers: [{ name, role, create? }], items: [name] }
@@ -209,6 +348,7 @@ async function plan(entry, deps) {
 
   switch (kind) {
     case 'invoice':
+      if (hasRows(details)) return salesInvoice(entry, days);
       return {
         view: 'Accounting Voucher View',
         party,
@@ -255,13 +395,15 @@ async function plan(entry, deps) {
         if (!banks.length) throw new PostError('Choose the bank ledger this was received in, or set TALLY_BANK_LEDGER.');
         bankName = banks[0].name;
       }
-      // The money settles the chosen invoices in order; anything left over stays on account.
+      // Each chosen invoice gets the amount applied to it (without one, the money settles them in order);
+      // anything left over stays on account.
       const open = new Map(deps.openBills(party).map((b) => [b.ref, b.amount]));
       let left = a;
       let allocations = '';
-      for (const ref of Array.isArray(details.invoices) ? details.invoices : []) {
+      for (const [i, ref] of (Array.isArray(details.invoices) ? details.invoices : []).entries()) {
         if (left <= 0) break;
-        const paid = round2(Math.min(left, open.get(ref) ?? left));
+        const asked = Number(details.applied?.[i]);
+        const paid = round2(Math.min(left, asked > 0 ? asked : open.get(ref) ?? left));
         if (paid <= 0) continue;
         allocations += bill(ref, 'Agst Ref', paid);
         left = round2(left - paid);
@@ -273,6 +415,9 @@ async function plan(entry, deps) {
         party,
         ledgers: [{ name: party, role: 'Customer' }, { name: bankName, role: 'Bank or cash ledger' }],
         inner: ledgerLine(bankName, -a, { bank }) + ledgerLine(party, a, { party: true, allocations }),
+        // "Send as Regular Entry" switched off makes it an optional voucher. Receipts saved without the
+        // switch say nothing, so TallyPrime keeps them as they are.
+        optional: typeof details.regular === 'boolean' ? !details.regular : undefined,
       };
     }
 
@@ -330,13 +475,14 @@ async function plan(entry, deps) {
   }
 }
 
-function voucherXml({ type, action, ident, view, date, number, party, reference, narration, inner }) {
-  const identify = ident ? ` DATE="${ymd(ident.date)}" TAGNAME="Voucher Number" TAGVALUE="${attr(ident.number)}"` : '';
+function voucherXml({ type, action, ident, view, date, number, party, reference, narration, inner, optional }) {
+  const identify = ident ? ` DATE="${ymd(ident.date)}" ${tagFor(ident)}` : '';
   return (
     `<VOUCHER VCHTYPE="${attr(type)}" ACTION="${action}" OBJVIEW="${view}"${identify}>` +
     tag('DATE', ymd(date)) +
     tag('VOUCHERTYPENAME', type) +
     tag('VOUCHERNUMBER', number) +
+    (optional === undefined ? '' : tag('ISOPTIONAL', optional ? 'Yes' : 'No')) +
     (party ? tag('PARTYLEDGERNAME', party) : '') +
     (reference ? tag('REFERENCE', reference) : '') +
     (narration ? tag('NARRATION', narration) : '') +
@@ -346,12 +492,17 @@ function voucherXml({ type, action, ident, view, date, number, party, reference,
   );
 }
 
-const voucherId = (type, date, number) => JSON.stringify({ t: type, d: date, n: number });
+/** `m` is TallyPrime's own id of the voucher: it stays the same however the voucher is numbered. */
+const voucherId = (type, date, number, m) => JSON.stringify({ t: type, d: date, n: number, ...(m ? { m } : {}) });
+
+const tagFor = ({ number, id }) => (id ? `TAGNAME="MASTERID" TAGVALUE="${attr(id)}"` : `TAGNAME="Voucher Number" TAGVALUE="${attr(number)}"`);
 
 async function sendVoucher(entry, spec, deps) {
   if (!entry.number) throw new PostError('The entry has no voucher number yet.');
   assertName(entry.number, 'The voucher number');
   let prior = entry.tallyId ? JSON.parse(entry.tallyId) : null;
+  // An invoice may use a voucher type made under Sales. Once in TallyPrime, a voucher keeps its type.
+  const type = prior?.t ?? ((entry.kind === 'invoice' && entry.details?.voucherType) || spec.type);
   const p = await plan(entry, deps);
 
   // Everything the voucher refers to has to exist before it is sent.
@@ -365,27 +516,44 @@ async function sendVoucher(entry, spec, deps) {
 
   // An earlier attempt may have got through although its answer never arrived. Then the voucher is there
   // already: it is altered to match the entry instead of being created twice.
-  if (!prior && deps.adopt && (await voucherExists(spec.type, entry.number, entry.date))) {
-    prior = { t: spec.type, d: entry.date, n: entry.number };
+  let number = entry.number;
+  if (!prior && deps.adopt) {
+    const there = await findVoucher(type, number, entry.date);
+    if (there) {
+      number = there.number || number;
+      prior = { t: type, d: entry.date, n: number, m: there.masterId };
+    }
   }
 
-  const xml = voucherXml({
-    type: spec.type,
-    action: prior ? 'Alter' : 'Create',
-    ident: prior ? { date: prior.d, number: prior.n } : null,
-    date: entry.date,
-    number: entry.number,
-    narration: entry.narration,
-    ...p,
-  });
-  await importIt(importVouchersRequest(xml, company()));
-  return { tallyId: voucherId(spec.type, entry.date, entry.number) };
+  // The reference keeps the dashboard's number, so an invoice can still be found if TallyPrime renumbers it.
+  const reference = entry.kind === 'invoice' ? entry.number : undefined;
+  const send = (body, ident) =>
+    importIt(
+      importVouchersRequest(
+        voucherXml({ type, action: ident ? 'Alter' : 'Create', ident, date: entry.date, number, narration: entry.narration, reference, ...body }),
+        company(),
+      ),
+    );
+
+  const result = await send(number === entry.number ? p : await plan({ ...entry, number }, deps), prior ? { date: prior.d, number: prior.n, id: prior.m } : null);
+  const id = prior?.m ?? (!prior && result.created ? result.lastVchId : '');
+
+  // With automatic numbering TallyPrime ignores the number sent. Its number is then taken over, also as the
+  // name of the bill. Only a number the dashboard made up is replaced, never a supplier's bill number.
+  if (!prior && id && (entry.kind === 'invoice' || new RegExp(`^${spec.prefix}-\\d+$`).test(entry.number))) {
+    const given = await numberOf(id, entry.date).catch(() => '');
+    if (given && given !== number) {
+      number = given;
+      await send(await plan({ ...entry, number }, deps), { date: entry.date, number, id });
+    }
+  }
+  return { tallyId: voucherId(type, entry.date, number, id), number };
 }
 
 async function cancelVoucher(entry) {
   const prior = JSON.parse(entry.tallyId);
   const xml =
-    `<VOUCHER VCHTYPE="${attr(prior.t)}" ACTION="Cancel" DATE="${ymd(prior.d)}" TAGNAME="Voucher Number" TAGVALUE="${attr(prior.n)}">` +
+    `<VOUCHER VCHTYPE="${attr(prior.t)}" ACTION="Cancel" DATE="${ymd(prior.d)}" ${tagFor({ number: prior.n, id: prior.m })}>` +
     tag('DATE', ymd(prior.d)) +
     tag('VOUCHERTYPENAME', prior.t) +
     tag('VOUCHERNUMBER', prior.n) +
@@ -399,16 +567,38 @@ async function cancelVoucher(entry) {
 const BILLWISE_GROUPS = /^sundry (debtors|creditors)$/i;
 
 /** The XML of one ledger. With `oldName`, the ledger of that name is changed (and renamed). */
-function ledgerMaster({ name, group, gstin, phone, openingBalance, openingType }, action, oldName) {
+function ledgerMaster({ name, group, gstin, phone, openingBalance, openingType, address, pincode, state, country, regType }, action, oldName) {
   const opening = round2(openingBalance || 0);
   const signed = opening ? (openingType === 'Cr' ? opening : -opening) : 0;
   const billwise = BILLWISE_GROUPS.test(group ?? '');
+  const registration = regType || (gstin ? 'Regular' : '');
+  const addressList = address ? `<ADDRESS.LIST TYPE="String">${tag('ADDRESS', address)}</ADDRESS.LIST>` : '';
+  const optional = (name_, value) => (value ? tag(name_, value) : '');
+  // Address and GST details are written twice: the plain tags are what older TallyPrime reads, and the dated
+  // lists are where TallyPrime 3.0 onwards keeps them.
+  const mailing = address || pincode || state || country
+    ? '<LEDMAILINGDETAILS.LIST><APPLICABLEFROM>20170401</APPLICABLEFROM>' +
+      tag('MAILINGNAME', name) + addressList + optional('STATE', state) + optional('COUNTRY', country) + optional('PINCODE', pincode) +
+      '</LEDMAILINGDETAILS.LIST>'
+    : '';
+  const gstDetail = registration
+    ? '<LEDGSTREGDETAILS.LIST><APPLICABLEFROM>20170701</APPLICABLEFROM>' +
+      tag('GSTREGISTRATIONTYPE', registration) + optional('GSTIN', gstin) +
+      '</LEDGSTREGDETAILS.LIST>'
+    : '';
   return (
     `<LEDGER NAME="${attr(oldName ?? name)}" ACTION="${action}">` +
     `<NAME.LIST>${tag('NAME', name)}</NAME.LIST>` +
     tag('PARENT', group) +
     (billwise ? '<ISBILLWISEON>Yes</ISBILLWISEON>' : '') +
-    (gstin ? tag('PARTYGSTIN', gstin) + '<GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>' : '') +
+    addressList +
+    optional('COUNTRYNAME', country) + optional('COUNTRYOFRESIDENCE', country) +
+    optional('LEDSTATENAME', state) +
+    optional('PINCODE', pincode) +
+    optional('PARTYGSTIN', gstin) +
+    optional('GSTREGISTRATIONTYPE', registration) +
+    mailing +
+    gstDetail +
     (phone ? tag('LEDGERPHONE', phone) : '') +
     (signed ? tag('OPENINGBALANCE', money(signed)) : '') +
     (signed && billwise
@@ -454,12 +644,18 @@ async function sendLedger(entry, deps) {
   assertName(entry.party, 'The ledger name');
 
   if (!prior || !same(prior.n, entry.party)) {
-    if (await ledgerExists(entry.party)) {
-      if (!(!prior && deps.adopt)) throw new PostError(`A ledger named "${entry.party}" already exists in TallyPrime.`);
+    const found = parseMasters(await ask(requests.ledgerByName(entry.party, company())), 'LEDGER').find((l) => same(l.name, entry.party));
+    if (found) {
+      // Only a retry of our own unanswered send may take a ledger over, and only one under the same group:
+      // anything else is the user's own ledger, which must not be overwritten.
+      const ours = !prior && deps.adopt && same(found.parent ?? '', group);
+      if (!ours) throw new PostError(`A ledger named "${entry.party}" already exists in TallyPrime.`);
       prior = { m: 'ledger', n: entry.party };
     }
   }
-  const xml = ledgerMaster({ name: entry.party, group, gstin: d.gstin, phone: d.phone, openingBalance: d.openingBalance, openingType: d.openingType }, prior ? 'Alter' : 'Create', prior?.n);
+  const { gstin, phone, openingBalance, openingType, address, pincode, state, country, regType } = d;
+  const fields = { name: entry.party, group, gstin, phone, openingBalance, openingType, address, pincode, state, country, regType };
+  const xml = ledgerMaster(fields, prior ? 'Alter' : 'Create', prior?.n);
   await importIt(importMastersRequest(xml, company()));
   forgetLedgerNames();
   return { tallyId: masterId('ledger', entry.party) };

@@ -409,6 +409,10 @@ export function groupBalances(books) {
     { name: 'Sundry Creditors', parent: 'Current Liabilities', closing: sumOf(books.payables) },
     { name: 'Sales Accounts', parent: '', closing: 142_650_000 },
     { name: 'Purchase Accounts', parent: '', closing: -98_420_000 },
+    { name: 'Duties & Taxes', parent: 'Current Liabilities', closing: 0 },
+    { name: 'Direct Incomes', parent: '', closing: 0 },
+    { name: 'Indirect Incomes', parent: '', closing: 0 },
+    { name: 'Indirect Expenses', parent: '', closing: 0 },
   ];
 }
 
@@ -439,6 +443,15 @@ export function ledgerBalances(books) {
 
 // Everyday ledgers a company has besides its customers and suppliers.
 const OTHER_LEDGERS = [
+  // What a sales invoice posts to: sales, the taxes, and a few incomes billed as services or charges.
+  { name: 'Sales', parent: 'Sales Accounts', closing: 0 },
+  { name: 'Output CGST', parent: 'Duties & Taxes', closing: 0 },
+  { name: 'Output SGST', parent: 'Duties & Taxes', closing: 0 },
+  { name: 'Output IGST', parent: 'Duties & Taxes', closing: 0 },
+  { name: 'Installation Charges', parent: 'Direct Incomes', closing: 0 },
+  { name: 'Service Charges', parent: 'Direct Incomes', closing: 0 },
+  { name: 'Freight Charges', parent: 'Indirect Incomes', closing: 0 },
+  { name: 'Discount Allowed', parent: 'Indirect Expenses', closing: 0 },
   { name: 'Bank Charges', parent: 'Indirect Expenses', closing: 0 },
   { name: 'Interest Received', parent: 'Indirect Incomes', closing: 0 },
 ];

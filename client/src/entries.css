@@ -848,3 +848,7 @@
   font-size: 16px !important;
   white-space: nowrap;
 }
+
+/* ----------------------------------------------------------- item invoice */
+.inv-business { margin-top: 14px; font-size: 12.5px; }
+.inv-business summary { cursor: pointer; font-weight: 700; margin-bottom: 10px; }

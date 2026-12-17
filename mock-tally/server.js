@@ -335,6 +335,7 @@ function voucherCollection(request, b) {
         `     <PARTYLEDGERNAME TYPE="String">${esc(v.party)}</PARTYLEDGERNAME>\r\n` +
         `     <AMOUNT TYPE="Amount">${amt(v.amount)}</AMOUNT>\r\n` +
         (v.cancelled ? '     <ISCANCELLED TYPE="Logical">Yes</ISCANCELLED>\r\n' : '') +
+        (v.optional ? '     <ISOPTIONAL TYPE="Logical">Yes</ISOPTIONAL>\r\n' : '') +
         (withInventory && v.type === 'Sales' && !v.imported ? salesHeader(v) + inventoryEntries(invoiceLines(v)) : '') +
         voucherEntries(v) +
         '    </VOUCHER>\r\n',
@@ -398,6 +399,11 @@ function handleTallyRequest(xml) {
       return unitCollection(xml, b);
     case 'stockgroup':
       return stockGroupCollection(xml, b);
+    case 'godown':
+      return collectionEnvelope(['Main Location', 'Warehouse'].map((n) => `    <GODOWN NAME="${esc(n)}" RESERVEDNAME="">\r\n     <NAME TYPE="String">${esc(n)}</NAME>\r\n    </GODOWN>\r\n`));
+    case 'vouchertype':
+      // The voucher types made under Sales.
+      return collectionEnvelope(['Sales', 'Export Sales'].map((n) => `    <VOUCHERTYPE NAME="${esc(n)}" RESERVEDNAME="">\r\n     <PARENT TYPE="String">Sales</PARENT>\r\n    </VOUCHERTYPE>\r\n`));
     default:
       return '<RESPONSE>Unknown Request, cannot be processed</RESPONSE>';
   }

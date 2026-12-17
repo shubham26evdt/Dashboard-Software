@@ -263,12 +263,57 @@ Limits to know about:
 
 For IT staff, Setup can run without questions: set `TD_NONINTERACTIVE=1` and `TD_TALLY_URL`, `TD_COMPANY`, `TD_MANAGERS` (and `TD_DIR`, `TD_PORT`, `TD_DB_PORT`, `TD_NO_SHORTCUTS=1`, `TD_NO_BROWSER=1`) before starting it.
 
+## Tally Connector (when the dashboard cannot reach the Tally PC)
+
+The dashboard normally calls TallyPrime itself (`TALLY_URL`), which only works when both are on the same PC or network. When the dashboard runs somewhere else (a server, the cloud, another office), install the **Tally Connector** on the Tally PC. It is a small program that makes an *outgoing* connection to the dashboard, so nothing is opened on the router and TallyPrime's port 9000 is never exposed.
+
+```
+dashboard  <--- (the connector calls out and waits here) ---  Tally Connector  ---> TallyPrime (localhost:9000)
+```
+
+The dashboard asks for something (a sync, an invoice to save, a bank-statement line); the connector takes the request, sends it to the local TallyPrime and carries the answer back. Only the transport changes: reading, writing, retrying and the "N to send to TallyPrime" queue all work as described above.
+
+**Set it up (three steps)**
+
+1. **Dashboard:** put `TALLY_VIA=connector` in `.env` and start it. It prints a **connection key** (`XXXX-XXXX-XXXX-XXXX`) and keeps it in `<data folder>/connector-key.txt`. Set `CONNECTOR_KEY` to choose your own.
+2. **Build the setup** (on Windows): `npm run connector-installer` gives `installer/out-connector/TallyConnector-Setup.exe` (about 33 MB, nothing to install first, no administrator rights). To make one that is **already connected**, so nobody has to type anything: `npm run connector-installer -- --url http://192.168.1.10:4000 --key XXXX-XXXX-XXXX-XXXX`. The key is then inside that file: treat it like a password.
+3. **Tally PC:** double-click the setup. It installs for the current user into `%LOCALAPPDATA%\TallyConnector`, adds a **Tally Connector** icon to the Desktop, starts by itself when Windows starts, and opens its window. If the setup was not made with the address and key, type them there once and press **Connect**. TallyPrime must be open with the company loaded and its server on (F1 > Settings > Connectivity > Client/Server configuration > *Both*, port 9000), exactly as in [Connect to a real TallyPrime](#connect-to-a-real-tallyprime).
+
+**The window** (an Edge or Chrome app window; closing it does not stop the connector)
+
+| Page | What it shows |
+| --- | --- |
+| My Companies | "Your TallyPrime is Connected / Disconnected" with the reason in words, the companies open in TallyPrime (GSTIN, last synced, status, number of ledgers) and **Manually Sync Now** |
+| Settings | Dashboard address and key, TallyPrime's address and port, **Sync Interval (m)**, **Auto Sync** (the dashboard reads TallyPrime on that timer, or only on *Sync Now*) and **Reverse Sync** (lets the dashboard write into TallyPrime; off = read only, and a write is refused with the reason) |
+| Support | A live checklist, the steps if TallyPrime does not answer, and recent activity |
+
+The window runs on `http://127.0.0.1:47600` (this PC only; `TC_UI_PORT` changes it). It never shows the key again after it is saved.
+
+**What happens when something is off**
+
+- *Tally closed or its server off:* the window turns red and says what to switch on; entries made in the dashboard are kept as "not synced" and go in by themselves once Tally answers.
+- *Connector off, PC asleep or no internet:* the dashboard says the Tally Connector is not connected (within about 15 seconds, and straight away for a save); entries wait the same way.
+- *Dashboard restarted:* the connector reconnects by itself.
+- A request the dashboard has already given up on is never run later, so a late write cannot create a duplicate.
+
+Settings are in `%LOCALAPPDATA%\TallyConnector\data\config.json` (it holds the key), a log in `logs\app.log`, and `Uninstall.cmd` removes it with its settings. Running the setup again updates it and keeps the settings. For IT staff: `TC_NONINTERACTIVE=1`, `TC_DASHBOARD_URL`, `TC_KEY`, `TC_DIR`, `TC_NO_SHORTCUTS=1`, `TC_NO_BROWSER=1` before starting the setup. To run it from source: `npm run connector`.
+
+Limits to know about:
+
+- **Use HTTPS when the dashboard is not on your own network.** The key is the only protection of this link (the dashboard itself has no sign-in yet), and over plain `http://` on the internet the key and your books can be read in transit. Put the dashboard behind an HTTPS address, or a VPN.
+- **One connector per dashboard.** The key is the dashboard's, not a company's; two connectors with the same key would take each other's requests.
+- The setup is **not code-signed**: Windows SmartScreen shows "Windows protected your PC" (*More info → Run anyway*).
+- Only tried against the built-in mock Tally. The company list and ledger count in the window are plain TDL collections; check them against the client's real TallyPrime, and run `npm run verify-tally` against a test company first (that script calls TallyPrime directly, so run it on the Tally PC with `TALLY_VIA` unset).
+- The window needs Microsoft Edge or Chrome (Windows 10 and 11 have Edge); without one it opens in the default browser instead.
+
 ## Configuration
 
 Set these as environment variables or in `.env`:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `TALLY_VIA` | `direct` | `connector` = reach TallyPrime through the [Tally Connector](#tally-connector-when-the-dashboard-cannot-reach-the-tally-pc) on the Tally PC instead of calling `TALLY_URL` |
+| `CONNECTOR_KEY` | *(made on first start)* | The key the connector must present. Empty = one is made and saved in `<data>/connector-key.txt` |
 | `TALLY_URL` | `http://localhost:9000` | TallyPrime HTTP endpoint |
 | `TALLY_COMPANY` | *(empty)* | Company to read and write (`SVCURRENTCOMPANY`); empty = Tally's active company |
 | `TALLY_WRITE` | `on` | `off` keeps entries in the dashboard only (a read-only connection) |
@@ -376,7 +421,8 @@ Tally signs debit balances as negative. The parser accepts dates as `1-Apr-25`, 
 | Method & path | Description |
 | --- | --- |
 | `GET /api/health` | Liveness check and whether Tally is connected |
-| `GET /api/status` | Connection status: `connected`, `company`, `lastSyncAt`, `lastError`, `durationMs`, and `outbox`: `{ enabled, waiting, failed }`, the entries not in TallyPrime yet and the ones it refused |
+| `GET /api/status` | Connection status: `connected`, `company`, `lastSyncAt`, `lastError`, `durationMs`, `outbox`: `{ enabled, waiting, failed }`, the entries not in TallyPrime yet and the ones it refused, and `connector`: `{ enabled, online, lastSeenAt, version, host, tallyReachable, reverseSync }` (with `TALLY_VIA=connector`) |
+| `GET /api/agent/hello`, `GET /api/agent/poll`, `POST /api/agent/jobs/:id/result`, `POST /api/agent/sync` | Used by the Tally Connector only; every call needs `Authorization: Bearer <connection key>` (401 otherwise, 404 when `TALLY_VIA` is not `connector`). `poll` is a long poll that hands over the requests for TallyPrime, `result` returns TallyPrime's answer, `sync` is the connector's "Sync Now" |
 | `POST /api/sync` | Sync with Tally now (502 if Tally fails) |
 | `GET /api/dashboard` | All dashboard data: `netWorking`, `kpis`, `highlights`, `alerts`, `priorities`. Returns 503 with the status until the first sync |
 | `GET /api/receivables` | Open customer bills, most overdue first |
@@ -427,6 +473,7 @@ mock-tally/   server.js (HTTP + XML protocol), data.js (seeded demo books), impo
 mock-whatsapp/ server.js (simulated WhatsApp Business API that sends signed delivery receipts)
               (mock-tally also has demo helpers: POST /__mock/invoice books a new invoice, /__mock/receipt a payment, /__mock/reset restores the books)
 server/       index.js (routes, SSE), config.js
+  agent/      bridge.js (the link to the Tally Connector: connection key, request queue, long poll)
   tally/      requests.js (XML envelopes), client.js (HTTP + parsing, imports), parse.js, post.js (entries, bank lines and customer details -> vouchers and masters, and sending them)
   services/   sync.js (polling, snapshot, events), metrics.js (dashboard maths), insights.js (dashboard sections below the priorities),
               views.js (Collection Center, Invoices, Receipts and Ledgers data),
@@ -438,7 +485,9 @@ server/       index.js (routes, SSE), config.js
   store/      db.js (follow-ups, communication log, contacts, CRM stages, settings, snapshots), pg.js (Postgres connection and tables),
               bank.js (the transactions of bank statements and the payee rules; the sample statements' transactions)
 scripts/      verify-tally.js (`npm run verify-tally`: checks every kind of write against a test company in TallyPrime), dev-db.js (development Postgres for `npm run dev`), run-all.js (database + dashboard in one process, for the installed app), setup.js (the installer's wizard)
-installer/    build.mjs (`npm run installer`), SetupStub.cs (the Setup.exe), Install.bat, win/ (start, stop, open, uninstall scripts and the client's readme)
+installer/    build.mjs (`npm run installer`), SetupStub.cs (the Setup.exe, shared with the connector's), Install.bat, win/ (start, stop, open, uninstall scripts and the client's readme),
+              build-connector.mjs (`npm run connector-installer`), connector-win/ (the same for the Tally Connector)
+connector/    The Tally Connector for the Tally PC, with no libraries of its own: agent.js (the window's server), lib/link.js (the link to the dashboard and to TallyPrime), lib/tally.js, lib/config.js, ui/ (the window), setup.js (the installer's last step)
 client/src/   App.jsx, lib.js (API, formatting, live data, router, CSV export), exportFiles.js (Excel .xlsx and print-to-PDF exports)
               styles.css, collections.css, sales.css, modals.css, topbar.css, ticks.css, advanced.css, datepicker.css, stock.css, bank.css
   components/ Sidebar, PromoCarousel, ui.jsx (WhatsApp/SMS icons, sortable headers,
@@ -452,7 +501,7 @@ client/src/   App.jsx, lib.js (API, formatting, live data, router, CSV export), 
 
 - **Storage:** run a managed Postgres, keep per-company data separate, and add schema migrations (the tables are currently created on start-up). Keep daily snapshots per company for real month-over-month figures and trends. If you run more than one API instance, read from Postgres instead of the in-memory copy.
 - **Auth and multi-tenancy:** add sign-in and roles, and support several companies or Tally instances per account.
-- **Connector placement:** Tally usually runs on a desktop on the LAN. Run the connector there as a Windows service that pushes to a cloud API over HTTPS, instead of exposing port 9000.
+- **Connector placement:** done: the [Tally Connector](#tally-connector-when-the-dashboard-cannot-reach-the-tally-pc) runs on the Tally PC and calls out to the dashboard. What is left: a key per company or account instead of one per dashboard, sign-in on the dashboard itself, a code-signed setup, and running it as a real Windows service (today it starts with the user's session).
 - **Incremental sync:** use `$AlterID` and `LastVoucherDate` to fetch only changed vouchers, and back off while Tally is busy.
 - **Real reminders:** add approved WhatsApp template messages (needed for first contact outside the 24-hour window), send the bulk buttons through the API, and add email and SMS providers with their own delivery receipts and opt-outs.
 - **Reliability:** add structured logging, metrics and alerting on sync failures, plus tests for the parsers using exported XML from real Tally companies.

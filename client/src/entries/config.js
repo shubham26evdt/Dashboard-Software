@@ -41,22 +41,8 @@ const date = (label, extra = {}) => text('date', label, { type: 'date', required
  * (for example the movement of a contra entry) just before it is saved.
  */
 export const ENTRY_KINDS = {
-  invoice: {
-    label: 'Invoice',
-    fields: [
-      text('party', 'Customer', { required: true, suggest: 'customers', placeholder: 'Start typing a customer name' }),
-      date('Invoice date'),
-      text('dueDate', 'Due date', { type: 'date', ...half }),
-      amount(),
-      text('number', 'Invoice no. (optional)', { ...half, placeholder: 'Leave empty and it is numbered for you' }),
-      narration(),
-    ],
-    defaults: () => ({ dueDate: addDaysIso(isoToday(), 30) }),
-    derive: (top, details, options) => {
-      const match = options?.customers?.find((c) => c.name === top.party);
-      if (match) details.group = match.group;
-    },
-  },
+  // Invoices have a screen of their own (InvoicePage.jsx); only the name is used here.
+  invoice: { label: 'Invoice', fields: [] },
 
   'sales-order': {
     label: 'Sales Order',
@@ -233,19 +219,10 @@ export const ENTRY_KINDS = {
     },
   },
 
+  // Receipts have their own screen (components/ReceiptForm.jsx), so no fields are listed here.
   receipts: {
     label: 'Receipt',
-    fields: [
-      text('party', 'Customer', { required: true, suggest: 'customers', placeholder: 'Start typing a customer name' }),
-      amount('Amount received (₹)'),
-      date('Receipt date'),
-      text('mode', 'Received by', { type: 'select', options: ['NEFT / RTGS', 'Cheque / DD', 'Cash', 'UPI', 'Others'], ...half }),
-      text('bank', 'Received in (optional)', { suggest: 'ledgers', placeholder: 'Bank ledger; empty = the main bank account', ...half }),
-      text('number', 'Voucher no. (optional)', half),
-      text('invoices', 'Against invoices (optional)', { type: 'bills' }),
-      narration(),
-    ],
-    defaults: () => ({ mode: 'NEFT / RTGS', invoices: [] }),
+    fields: [],
   },
 
   journals: {

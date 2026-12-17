@@ -1,0 +1,44 @@
+/* "Share Invoice": a PDF preview with four ways to send it under it. */
+.modal.share-invoice {
+  display: flex;
+  flex-direction: column;
+  width: min(752px, 100%);
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.share-invoice .modal-head { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; }
+.share-invoice .modal-head h2 { font-size: 18px; }
+
+.si-preview {
+  flex: 1 1 auto;
+  height: 62vh;
+  min-height: 220px;
+  margin: 20px 20px 0;
+  overflow: hidden;
+  border: 1px solid #e3e8f5;
+  border-radius: 8px;
+  background: #e6e6e6;
+}
+
+.si-preview iframe { display: block; width: 100%; height: 100%; border: 0; }
+.si-state { display: flex; align-items: center; justify-content: center; gap: 8px; height: 100%; margin: 0; color: #555; }
+
+.si-actions { display: grid; flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 20px; }
+
+.si-actions button {
+  display: grid;
+  place-items: center;
+  height: 60px;
+  border: 1px solid #e3e8f5;
+  border-radius: 8px;
+  background: #fff;
+  color: #555;
+  cursor: pointer;
+}
+
+.si-actions button:hover:not(:disabled) { border-color: #9fb0ff; background: #f7f9ff; }
+.si-actions button:disabled { cursor: default; opacity: 0.45; }
+.si-wa { display: grid; color: #25d366; }
+.si-mail { color: #c62828; }

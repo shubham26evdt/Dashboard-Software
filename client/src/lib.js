@@ -46,6 +46,8 @@ export const getReports = () => api('/reports');
 // Create Entries: what was entered in the dashboard. Saving sends it to TallyPrime; the entry says how that went.
 export const getEntries = (kind) => api(`/entries?kind=${encodeURIComponent(kind)}`);
 export const getEntryOptions = () => api('/entries/options');
+export const getCompanyProfile = () => api('/company-profile');
+export const saveCompanyProfile = (profile) => api('/company-profile', { method: 'PUT', body: profile });
 export const createEntry = (kind, entry) => api('/entries', { method: 'POST', body: { kind, ...entry } });
 export const updateEntry = (id, changes) => api(`/entries/${encodeURIComponent(id)}`, { method: 'PUT', body: changes });
 /** Deletes an entry, and from TallyPrime too when it is there. `force` removes only the dashboard's copy. */

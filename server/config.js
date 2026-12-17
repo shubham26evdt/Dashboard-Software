@@ -1,4 +1,8 @@
 import 'dotenv/config';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const positive = (value, fallback) => {
   const n = Number(value);
@@ -63,6 +67,20 @@ export const config = {
   tallyUrl: (process.env.TALLY_URL || 'http://localhost:9000').replace(/\/+$/, ''),
   /** Optional: company to read, sent as SVCURRENTCOMPANY. Empty = Tally's active company. */
   tallyCompany: (process.env.TALLY_COMPANY || '').trim(),
+  /** Where the app keeps its own small files (the Tally Connector's key). run-all.js sets DATA_DIR for the installed app. */
+  dataDir: path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data')),
+  /**
+   * How the dashboard reaches TallyPrime.
+   *   direct     (default) it calls TALLY_URL itself: TallyPrime is on this PC or on the same network.
+   *   connector  the Tally Connector, a small program on the Tally PC, calls the dashboard and carries
+   *              every request to TallyPrime and back (TALLY_VIA=connector). TALLY_URL is not used.
+   * The connector proves who it is with a key: CONNECTOR_KEY, or one made on first start and saved in
+   * <data>/connector-key.txt.
+   */
+  connector: {
+    enabled: (process.env.TALLY_VIA || 'direct').trim().toLowerCase() === 'connector',
+    key: (process.env.CONNECTOR_KEY || '').trim(),
+  },
   /**
    * Writing to TallyPrime: entries made in the dashboard are imported into the company as vouchers and
    * masters. TALLY_WRITE=off keeps them in the dashboard only (read-only connection).
@@ -80,6 +98,11 @@ export const config = {
     godown: (process.env.TALLY_GODOWN || 'Main Location').trim(),
     /** Where bank statement lines with no ledger go, when a person chooses to post them anyway. */
     suspenseLedger: (process.env.TALLY_SUSPENSE_LEDGER || 'Suspense').trim(),
+    /** The tax and rounding ledgers of an item invoice. Created in TallyPrime when missing. */
+    cgstLedger: (process.env.TALLY_CGST_LEDGER || 'Output CGST').trim(),
+    sgstLedger: (process.env.TALLY_SGST_LEDGER || 'Output SGST').trim(),
+    igstLedger: (process.env.TALLY_IGST_LEDGER || 'Output IGST').trim(),
+    roundOffLedger: (process.env.TALLY_ROUNDOFF_LEDGER || 'Round Off').trim(),
     /** Send the GST rate of a new stock item too (needs GST switched on in the company). */
     gstOnStockItems: (process.env.TALLY_POST_GST || 'off').trim().toLowerCase() === 'on',
   },

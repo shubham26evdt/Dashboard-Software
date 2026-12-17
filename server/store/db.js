@@ -676,6 +676,12 @@ export async function reserveNumber(prefix, floor = 0) {
   return Number(rows[0].value);
 }
 
+/** The last number handed out in a series, or 0. Looking does not use one up. */
+export async function lastNumber(prefix) {
+  const { rows } = await query('SELECT value FROM meta WHERE key = $1', [`number_${prefix}`]);
+  return Number(rows[0]?.value) || 0;
+}
+
 export async function addEntry(fields) {
   const entry = {
     id: `en-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
