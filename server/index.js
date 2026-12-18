@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config } from './config.js';
 import { connectorInfo, mountConnectorRoutes } from './agent/bridge.js';
+import { mountClientGuard, mountNoSignIn, mountSignIn } from './auth/http.js';
+import { stopAllClients } from './clients/instances.js';
 import { buildDashboard } from './services/metrics.js';
 import { fetchInvoiceDetail, getSnapshot, getStatus, startSyncLoop, stopSyncLoop, syncEvents, syncNow } from './services/sync.js';
 import { buildCollections, buildDebitNotes, buildInvoices, buildLedgers, buildPayments, buildPurchases, buildReceipts, buildReports, buildStock } from './services/views.js';
@@ -51,6 +53,12 @@ const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).ca
 
 const app = express();
 app.disable('x-powered-by');
+// Sign-in comes before everything under /api (see auth/http.js): a client's request is passed to that client's
+// own dashboard unread. A client's own dashboard answers only the main one.
+let clients = null;
+if (config.hubSecret) mountClientGuard(app);
+else if (!config.auth.enabled) mountNoSignIn(app);
+else clients = await mountSignIn(app);
 // The webhook's signature is computed over the exact bytes WhatsApp sent, so keep them.
 app.use(
   express.json({
@@ -508,7 +516,7 @@ app.use((err, _req, res, _next) => {
 
 // ------------------------------------------------------------------ start
 
-const server = app.listen(config.port, () => {
+const server = app.listen(config.port, config.listenHost, () => {
   console.log(`[api] Connector API on http://localhost:${config.port} (Tally: ${config.tallyUrl}, every ${config.syncIntervalMs / 1000}s)`);
   if (fs.existsSync(DIST)) console.log(`[api] Serving the dashboard from ${path.relative(ROOT, DIST)}`);
   const { mode, problem } = config.whatsapp;
@@ -519,6 +527,7 @@ const server = app.listen(config.port, () => {
   }
   startSyncLoop();
   startAutoReminders({ onSent: () => broadcast('dashboard', fullStatus()) });
+  clients?.startClients();
 });
 
 server.on('error', (err) => {
@@ -531,6 +540,7 @@ server.on('error', (err) => {
 
 /** Things to finish before the process exits. The installed app adds "close the database" here. */
 export const beforeExit = [];
+if (clients) beforeExit.push(stopAllClients); // each client's dashboard closes its own database
 
 async function shutdown() {
   stopSyncLoop();

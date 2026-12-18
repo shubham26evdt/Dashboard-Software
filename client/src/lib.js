@@ -2,14 +2,32 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 // ------------------------------------------------------------------- API
 
+// The administrator can look at a client's dashboard. Which one is remembered per browser tab and sent with
+// every request, so what a tab shows and what it writes to are always the same client.
+const WORKSPACE_KEY = 'td-workspace';
+export const workspaceId = () => sessionStorage.getItem(WORKSPACE_KEY) || '';
+export function setWorkspaceId(id) {
+  if (id) sessionStorage.setItem(WORKSPACE_KEY, id);
+  else sessionStorage.removeItem(WORKSPACE_KEY);
+}
+const workspaceHeader = () => (workspaceId() ? { 'X-Workspace': workspaceId() } : {});
+
+/** Fired when the server says this browser is no longer signed in, or the client being shown is gone. */
+export const SIGNED_OUT_EVENT = 'td:signed-out';
+function noticeSignedOut(data) {
+  if (data?.noSuchClient) setWorkspaceId('');
+  if (data?.signedOut || data?.noSuchClient) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+}
+
 export async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { ...workspaceHeader(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
+    noticeSignedOut(data);
     const error = new Error(data?.error || `Request failed (HTTP ${res.status})`);
     error.status = res.status;
     error.data = data;
@@ -59,11 +77,12 @@ export const sendEntryToTally = (id) => api(`/entries/${encodeURIComponent(id)}/
 export async function uploadStatement(file) {
   const res = await fetch(`/api/bank-statements?name=${encodeURIComponent(file.name)}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream' },
+    headers: { ...workspaceHeader(), 'Content-Type': 'application/octet-stream' },
     body: file,
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
+    noticeSignedOut(data);
     const error = new Error(data?.error || `Upload failed (HTTP ${res.status})`);
     error.status = res.status;
     throw error;
@@ -322,7 +341,7 @@ let source = null;
 
 function ensureEventSource() {
   if (source || typeof EventSource === 'undefined') return;
-  source = new EventSource('/api/events');
+  source = new EventSource(workspaceId() ? `/api/events?workspace=${encodeURIComponent(workspaceId())}` : '/api/events');
   for (const type of ['dashboard', 'status', 'whatsapp']) {
     source.addEventListener(type, (event) => {
       let data = null;

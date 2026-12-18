@@ -25,6 +25,21 @@ const listening = (port) =>
     socket.once('error', () => resolve(false));
   });
 
+// Started by the main dashboard as one client's dashboard: stop gently when it says so, or when it goes away.
+// (Listening starts here, so that a request to stop while the database is still opening is not missed.)
+let stopAsked = false;
+let onStopAsked = () => {};
+if (process.env.HUB_SECRET && process.send) {
+  const ask = () => {
+    if (stopAsked) return;
+    stopAsked = true;
+    log('Stopping: the main dashboard asked, or is gone');
+    onStopAsked();
+  };
+  process.on('message', (message) => message === 'stop' && ask());
+  process.once('disconnect', ask);
+}
+
 let db = null;
 let dbServer = null;
 let lock = null;
@@ -71,9 +86,12 @@ if (!process.env.DATABASE_URL) {
 async function stopDatabase() {
   await dbServer?.stop().catch(() => {});
   await db?.close().catch(() => {});
+  if (db) log('Database closed');
 }
 const { beforeExit } = await import('../server/index.js');
 beforeExit.push(stopDatabase); // the database is closed properly when the dashboard stops
+onStopAsked = () => process.emit('SIGTERM');
+if (stopAsked) onStopAsked();
 
 // "Stop" (stop.ps1) leaves a file for us: that is a gentle shutdown, unlike killing the process.
 if (process.env.STOP_FILE) {

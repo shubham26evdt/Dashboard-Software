@@ -1,0 +1,294 @@
+/* --------------------------------------------------------------- sign-in */
+
+.auth-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px 16px;
+  background: linear-gradient(160deg, #2b2f6c 0%, var(--brand-navy-950) 100%);
+}
+
+.auth-card {
+  width: min(380px, 100%);
+  padding: 28px 28px 26px;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 22px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.auth-card h1 {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.auth-lead {
+  margin: 4px 0 20px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.auth-field {
+  display: block;
+  margin-bottom: 13px;
+}
+
+.auth-field > span:first-child {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.auth-field input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.auth-field input:focus-visible {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+
+.auth-field em,
+.cl-check em {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.auth-secret {
+  display: flex;
+  gap: 6px;
+}
+
+.auth-secret input {
+  flex: 1;
+  min-width: 0;
+}
+
+.auth-secret button,
+.cl-copy button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.auth-submit {
+  width: 100%;
+  height: 40px;
+  margin-top: 5px;
+}
+
+.auth-alt {
+  display: block;
+  margin: 14px auto 0;
+  font-size: 12px;
+}
+
+.modal.auth-modal {
+  width: min(440px, 100%);
+}
+
+/* --------------------------------------------------------------- clients */
+
+.clients-page td {
+  vertical-align: middle;
+}
+
+.clients-page td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.clients-empty {
+  padding: 56px 20px;
+  text-align: center;
+}
+
+.clients-empty p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cl-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cl-switch i {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  background: #c4c8da;
+  transition: background 0.15s;
+}
+
+.cl-switch i::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.cl-switch[aria-checked='true'] i {
+  background: var(--green);
+}
+
+.cl-switch[aria-checked='true'] i::after {
+  transform: translateX(14px);
+}
+
+.cl-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.cl-state i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b7bbcd;
+}
+
+.cl-state.on i {
+  background: var(--green);
+}
+
+.cl-state.wait i {
+  background: #d99a1f;
+}
+
+.cl-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.cl-actions .btn-cancel {
+  height: 30px;
+  padding: 0 10px;
+}
+
+.cl-check {
+  display: flex;
+  gap: 9px;
+  margin: 4px 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cl-check input {
+  margin: 2px 0 0;
+}
+
+.cl-check em {
+  font-weight: 500;
+}
+
+.cl-steps {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.cl-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cl-copy > span {
+  flex: none;
+  width: 112px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.cl-copy code {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  user-select: all;
+}
+
+.cl-copy button {
+  width: 32px;
+  height: 32px;
+}
+
+.cl-note,
+.cl-warn {
+  margin: 12px 0 10px;
+  font-size: 12px;
+}
+
+.cl-note {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.cl-warn {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.cl-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.cl-dialog-actions.spread {
+  justify-content: space-between;
+}

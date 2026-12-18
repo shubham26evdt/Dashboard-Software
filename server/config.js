@@ -109,6 +109,30 @@ export const config = {
   syncIntervalMs: positive(process.env.SYNC_INTERVAL_MS, 15_000),
   tallyTimeoutMs: positive(process.env.TALLY_TIMEOUT_MS, 20_000),
   port: positive(process.env.PORT, 4000),
+  /** Network address to listen on. Unset = all of them. A client's dashboard is only reachable from this PC. */
+  listenHost: (process.env.LISTEN_HOST || '').trim() || undefined,
+  /**
+   * Sign-in. The administrator signs in to this dashboard and creates a login for each client, whose Tally PC
+   * connects through the Tally Connector with that client's own key. AUTH=off removes the login (and with it the
+   * client accounts).
+   */
+  auth: {
+    enabled: (process.env.AUTH || 'on').trim().toLowerCase() !== 'off' && !process.env.HUB_SECRET,
+    adminUsername: (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase(),
+    /** When set, this is the administrator's password (also the way back in if it was forgotten). */
+    adminPassword: process.env.ADMIN_PASSWORD || '',
+    /**
+     * A starting password for the administrator, given to them in advance. It is used only until they choose their own
+     * at the first sign-in: unlike ADMIN_PASSWORD it is never applied again afterwards.
+     */
+    adminStartPassword: process.env.ADMIN_START_PASSWORD || '',
+  },
+  clients: {
+    /** Each client's own dashboard takes three ports from here up (web, database, one-copy lock). */
+    portBase: positive(process.env.CLIENT_PORT_BASE, 4600),
+  },
+  /** Set only in a client's own dashboard: it answers only requests the main dashboard passes on with this. */
+  hubSecret: process.env.HUB_SECRET || '',
   /**
    * Postgres for the app's own data. Unset = the built-in development database
    * that `npm run dev` starts (scripts/dev-db.js). Set it to use a real server.

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { ChevronRight, RefreshCw, Search, Users } from 'lucide-react';
 import { MENU } from '../menu.js';
 import { navigate, timeAgo, triggerSync, useNow } from '../lib.js';
+import { useAuth } from '../auth.jsx';
 
 const isCollapsed = () => window.matchMedia('(max-width: 1000px)').matches;
+const CLIENTS_ITEM = { id: 'admin/clients', label: 'Clients', icon: Users };
 
 export default function Sidebar({ route, status, onStatus }) {
   const [query, setQuery] = useState('');
@@ -18,15 +20,17 @@ export default function Sidebar({ route, status, onStatus }) {
     if (parent) setOpen((o) => (o[parent.id] ? o : { ...o, [parent.id]: true }));
   }, [route]);
 
+  const { user } = useAuth();
+  const menu = useMemo(() => (user?.role === 'admin' ? [...MENU, CLIENTS_ITEM] : MENU), [user?.role]);
   const q = query.trim().toLowerCase();
   const items = useMemo(() => {
-    if (!q) return MENU;
-    return MENU.map((item) => {
+    if (!q) return menu;
+    return menu.map((item) => {
       if (item.label.toLowerCase().includes(q)) return item;
       const children = item.children?.filter((c) => c.label.toLowerCase().includes(q));
       return children?.length ? { ...item, children, forceOpen: true } : null;
     }).filter(Boolean);
-  }, [q]);
+  }, [q, menu]);
 
   function go(item) {
     if (item.children) {

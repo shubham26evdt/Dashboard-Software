@@ -5,6 +5,8 @@
 // To run without questions (IT staff, tests), set these environment variables first:
 //   TD_NONINTERACTIVE=1  TD_TALLY_URL  TD_COMPANY  TD_MANAGERS  TD_PORT  TD_DB_PORT
 //   TD_NO_SHORTCUTS=1 (no Desktop/Startup shortcuts)  TD_NO_BROWSER=1  TD_NO_START=1
+//   TD_ADMIN_USERNAME  TD_ADMIN_PASSWORD   a different starting sign-in than the default in DEFAULT_SIGN_IN below (a setup
+//                                           built with `npm run installer -- --admin-user X --admin-password Y` has them inside)
 
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -15,6 +17,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOME = path.resolve(APP, '..');
 const ENV_FILE = path.join(APP, '.env');
+const PRESET_FILE = path.join(APP, 'preset.json');
+
+/**
+ * The sign-in every new installation starts with. The user is made to choose their own password at their first
+ * sign-in, and this one stops working. To use other defaults, change them here and build the installer again.
+ */
+const DEFAULT_SIGN_IN = { username: 'admin', password: 'Welcome@123' };
 const env = process.env;
 const interactive = !env.TD_NONINTERACTIVE && process.stdin.isTTY;
 const rl = interactive ? createInterface({ input: process.stdin, output: process.stdout }) : null;
@@ -69,6 +78,14 @@ const readEnv = () => Object.fromEntries(fs.readFileSync(ENV_FILE, 'utf8').split
 
 const ps = (text) => String(text).replace(/'/g, "''");
 
+/** What is wrong with a starting sign-in, in words, or '' when it is fine (the same rules the dashboard applies). */
+function signInProblem(username, password) {
+  if (!/^[a-z0-9][a-z0-9._@-]{2,59}$/.test(username)) return 'A username is 3 to 60 characters: letters, numbers, dot, dash, underscore or @.';
+  if (password && (password.length < 8 || password.length > 200)) return 'A password is at least 8 characters.';
+  if (/['"`]/.test(password)) return 'Please leave quote marks out of the password.';
+  return '';
+}
+
 function shortcut(folder, name, target, args, description) {
   const script = `
     $dir = [Environment]::GetFolderPath('${folder}')
@@ -104,6 +121,7 @@ say('  Setup will ask a few short questions. Press Enter to accept the answer in
 say();
 
 let settings;
+let startedWith = null; // the sign-in this run set up, to show at the end
 if (fs.existsSync(ENV_FILE) && interactive && (await yes('Settings from the earlier installation were found. Keep them?', true))) {
   settings = readEnv();
   say('  Keeping your settings.');
@@ -149,6 +167,22 @@ if (fs.existsSync(ENV_FILE) && interactive && (await yes('Settings from the earl
   say('  3. Who follows up payments in your team? (optional)');
   const managers = await ask('Names separated by commas, or Enter to skip', env.TD_MANAGERS ?? '');
 
+  // The first sign-in: the default above, unless another was given in advance (environment or a file inside the setup).
+  let preset = {};
+  try {
+    preset = JSON.parse(fs.readFileSync(PRESET_FILE, 'utf8'));
+  } catch {
+    /* no preset */
+  }
+  const adminUser = (env.TD_ADMIN_USERNAME || preset.adminUsername || DEFAULT_SIGN_IN.username).trim().toLowerCase();
+  const adminPass = env.TD_ADMIN_PASSWORD || preset.adminPassword || DEFAULT_SIGN_IN.password;
+  const signInIssue = signInProblem(adminUser, adminPass);
+  if (signInIssue) {
+    say(`  The sign-in given to Setup cannot be used: ${signInIssue}`);
+    process.exit(1);
+  }
+  startedWith = { username: adminUser, password: adminPass };
+
   const port = Number(env.TD_PORT) || 4000;
   const dbPort = Number(env.TD_DB_PORT) || 54329;
   const lines = [
@@ -171,6 +205,10 @@ if (fs.existsSync(ENV_FILE) && interactive && (await yes('Settings from the earl
     '# Change this to off to make the dashboard read-only.',
     'TALLY_WRITE=on',
     '',
+    '# Sign-in. The starting password works until the user chooses their own at the first sign-in; after that it does nothing.',
+    `ADMIN_USERNAME=${adminUser}`,
+    `ADMIN_START_PASSWORD=${quote(adminPass)}`,
+    '',
     '# Sending WhatsApp reminders through the WhatsApp Business API needs a Meta account; see the user guide.',
     '# WHATSAPP_ACCESS_TOKEN=',
     '# WHATSAPP_PHONE_NUMBER_ID=',
@@ -180,6 +218,7 @@ if (fs.existsSync(ENV_FILE) && interactive && (await yes('Settings from the earl
   settings = readEnv();
 }
 
+fs.rmSync(PRESET_FILE, { force: true }); // it held the starting password; the settings now carry it
 fs.mkdirSync(path.join(HOME, 'logs'), { recursive: true });
 fs.mkdirSync(path.join(HOME, 'data'), { recursive: true });
 const port = Number(settings.PORT) || 4000;
@@ -206,6 +245,18 @@ if (!env.TD_NO_START) {
     say('  ==============================================');
     say('   Done. The dashboard is running.');
     say(`   Address:  http://localhost:${port}`);
+    // The first sign-in: the dashboard leaves it here until its password is changed.
+    const login = path.join(settings.DATA_DIR || path.join(HOME, 'data'), 'admin-login.txt');
+    if (startedWith) {
+      say(`   Username: ${startedWith.username}`);
+      say(`   Password: ${startedWith.password}   (the starting password)`);
+      say('   They choose their own password when they first sign in.');
+    } else if (fs.existsSync(login)) {
+      const left = fs.readFileSync(login, 'utf8');
+      say(`   Username: ${left.match(/Username: (\S+)/)?.[1] ?? 'admin'}`);
+      say(`   Password: ${left.match(/Password: (\S+)/)?.[1] ?? '(see data\\admin-login.txt)'}`);
+      say('   You choose your own password when you first sign in.');
+    }
     say('   Keep TallyPrime open with the company loaded.');
     say('  ==============================================');
     if (!env.TD_NO_BROWSER) spawn('cmd', ['/c', 'start', '', `http://localhost:${port}`], { detached: true, stdio: 'ignore' }).unref();

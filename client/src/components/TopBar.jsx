@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Check, ChevronDown, Loader2, TriangleAlert, UploadCloud, UserPlus } from 'lucide-react';
-import { getMissingContacts, sendPendingToTally, triggerSync, useLiveData, useToast } from '../lib.js';
+import { Check, ChevronDown, Loader2, TriangleAlert, UploadCloud, UserPlus, X } from 'lucide-react';
+import { getMissingContacts, navigate, sendPendingToTally, triggerSync, useLiveData, useToast } from '../lib.js';
+import { useAuth } from '../auth.jsx';
 import { MenuItem, Popover, Toast } from './ui.jsx';
 import { ContactsModal, Modal, ModalHeader } from './SendModals.jsx';
 import '../topbar.css';
@@ -11,6 +12,7 @@ import '../topbar.css';
  */
 export default function TopBar({ status, onStatus }) {
   const [toast, showToast] = useToast();
+  const { user, workspace, signOut, openClient, changePassword } = useAuth();
   const [modal, setModal] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [sending, setSending] = useState(false);
@@ -82,7 +84,11 @@ export default function TopBar({ status, onStatus }) {
             <MenuItem checked onClick={close}>
               {company || 'Connecting…'}
             </MenuItem>
-            <p className="tb-note">One company is connected in this demo. Set TALLY_COMPANY to pick another.</p>
+            <p className="tb-note">
+              {user?.role === 'client' || workspace
+                ? 'The company read from TallyPrime through the Tally Connector.'
+                : 'One company is connected in this demo. Set TALLY_COMPANY to pick another.'}
+            </p>
           </>
         )}
       </Popover>
@@ -91,6 +97,14 @@ export default function TopBar({ status, onStatus }) {
         {syncing ? <Loader2 size={11} className="spin" /> : <span className="tb-dot" />}
         {syncLabel}
       </button>
+
+      {workspace && (
+        <button type="button" className="tb-pill viewing" onClick={() => openClient('')} title="What you enter here goes to this client's books. Click to go back to your own.">
+          <span className="tb-txt">Client: </span>
+          <b>{workspace.name}</b>
+          <X size={14} />
+        </button>
+      )}
 
       {waiting + refused > 0 && (
         <button
@@ -138,7 +152,18 @@ export default function TopBar({ status, onStatus }) {
           <>
             <MenuItem onClick={close}>{company || 'Demo company'}</MenuItem>
             <MenuItem onClick={() => { close(); unavailable('Subscriptions are not part of this demo')(); }}>Manage Subscription</MenuItem>
-            <MenuItem onClick={() => { close(); unavailable('There is no sign-in in this demo')(); }}>Log Out</MenuItem>
+            {user ? (
+              <>
+                <p className="tb-note">
+                  Signed in as <b>{user.username}</b>
+                </p>
+                {user.role === 'admin' && <MenuItem onClick={() => { close(); navigate('admin/clients'); }}>Manage clients</MenuItem>}
+                <MenuItem onClick={() => { close(); changePassword(); }}>Change password</MenuItem>
+                <MenuItem onClick={() => { close(); signOut(); }}>Log Out</MenuItem>
+              </>
+            ) : (
+              <MenuItem onClick={() => { close(); unavailable('Sign-in is switched off (AUTH=off)')(); }}>Log Out</MenuItem>
+            )}
           </>
         )}
       </Popover>

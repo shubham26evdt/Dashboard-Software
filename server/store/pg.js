@@ -208,6 +208,29 @@ CREATE TABLE IF NOT EXISTS snapshots (
   cash_and_bank numeric NOT NULL,
   net           numeric NOT NULL
 );
+
+-- Who can sign in: the administrator, and one account per client. A client's books are not in this database:
+-- each client has a dashboard and database of its own (see server/clients/instances.js).
+CREATE TABLE IF NOT EXISTS accounts (
+  id            text PRIMARY KEY,
+  username      text NOT NULL UNIQUE,
+  name          text NOT NULL,
+  role          text NOT NULL,                  -- 'admin' or 'client'
+  password_hash text NOT NULL,
+  active        boolean NOT NULL DEFAULT false, -- may this account sign in?
+  must_change   boolean NOT NULL DEFAULT false, -- ask for a new password at the next sign-in
+  slot          integer UNIQUE,                 -- client only: decides the ports of its dashboard
+  connector_key text UNIQUE,                    -- client only: what its Tally Connector presents
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_login_at timestamptz
+);
+
+-- Signed-in browsers. Only a hash of the cookie is kept.
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash text PRIMARY KEY,
+  account_id text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL
+);
 `;
 
 export const ensureSchema = () => pool.query(SCHEMA);

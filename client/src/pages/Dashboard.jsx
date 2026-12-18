@@ -184,6 +184,7 @@ function ConnectingCard({ status, error }) {
     setBusy(false);
   };
   const message = status?.lastError || (error && error.status !== 503 ? error.message : null);
+  const viaConnector = Boolean(status?.connector?.enabled);
 
   return (
     <div className="connect-card">
@@ -192,8 +193,14 @@ function ConnectingCard({ status, error }) {
         <div>
           <h2>Connecting to TallyPrime…</h2>
           <p className="muted">
-            Waiting for the first sync from <code>{status?.tallyUrl || 'http://localhost:9000'}</code>. The dashboard opens
-            as soon as TallyPrime answers.
+            {viaConnector ? (
+              <>Waiting for the first sync through the Tally Connector.</>
+            ) : (
+              <>
+                Waiting for the first sync from <code>{status?.tallyUrl || 'http://localhost:9000'}</code>.
+              </>
+            )}{' '}
+            The dashboard opens as soon as TallyPrime answers.
           </p>
         </div>
       </div>
@@ -207,8 +214,14 @@ function ConnectingCard({ status, error }) {
           Set <b>TallyPrime acts as</b> to <b>Both</b> (or <b>Server</b>) and the <b>Port</b> to <b>9000</b>, then save.
         </li>
         <li>
-          Point the connector at it with <code>TALLY_URL</code> in <code>.env</code> (default <code>http://localhost:9000</code>) and
-          restart the server.
+          {viaConnector ? (
+            <>Open <b>Tally Connector</b> on that PC and check that it says <b>Connected</b>.</>
+          ) : (
+            <>
+              Point the connector at it with <code>TALLY_URL</code> in <code>.env</code> (default <code>http://localhost:9000</code>) and
+              restart the server.
+            </>
+          )}
         </li>
       </ol>
       <button type="button" className="primary-btn" onClick={retry} disabled={busy}>

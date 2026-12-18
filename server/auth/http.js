@@ -1,0 +1,238 @@
+// Sign-in in front of the API. Everything under /api needs a signed-in browser, except what has its own
+// proof of who is calling (the Tally Connector's key, WhatsApp's signature) and the sign-in itself.
+//
+// A client's requests are not answered here: they go to that client's own dashboard, so this dashboard's
+// data is only ever seen by the administrator. The administrator can look at a client's dashboard too: each
+// browser tab names the client it is showing (X-Workspace), so one tab never changes what another writes to.
+
+import crypto from 'node:crypto';
+import express from 'express';
+import { config } from '../config.js';
+import { clientStatus, forward, restartClient, startClient, stopClient } from '../clients/instances.js';
+
+const COOKIE = `td_session_${config.port}`; // cookies are shared between ports, so each dashboard names its own
+const WEBHOOK = '/whatsapp/webhook';
+const OPEN = new Set(['/health', '/auth/me', '/auth/login', '/auth/logout']);
+const NOT_SIGNED_IN = { error: 'Sign in to continue.', signedOut: true };
+
+const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+/** A client's own dashboard (no sign-in of its own): only the main dashboard may ask it anything. */
+export function mountClientGuard(app) {
+  const expected = Buffer.from(config.hubSecret);
+  app.use('/api', (req, res, next) => {
+    const given = Buffer.from(req.get('x-hub-secret') || '');
+    if (given.length === expected.length && crypto.timingSafeEqual(given, expected)) return next();
+    res.set('x-hub-refused', '1').status(403).json({ error: 'Not allowed' });
+  });
+}
+
+/** With the sign-in switched off (AUTH=off) the screens still ask who is signed in. */
+export function mountNoSignIn(app) {
+  app.get('/api/auth/me', (_req, res) => res.json({ authEnabled: false, user: null, workspace: null }));
+}
+
+// ------------------------------------------------------------------ cookies
+
+function readCookie(req) {
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const at = part.indexOf('=');
+    if (part.slice(0, at).trim() === COOKIE) return part.slice(at + 1).trim();
+  }
+  return '';
+}
+
+function setCookie(req, res, value, maxAgeSeconds) {
+  const secure = req.secure || req.get('x-forwarded-proto') === 'https';
+  res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure ? '; Secure' : ''}`);
+}
+
+/** A change asked for by a page on another site is refused, even though the browser would send the cookie. */
+function fromAnotherSite(req) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return false;
+  const site = req.get('sec-fetch-site');
+  if (site) return site !== 'same-origin' && site !== 'none';
+  const origin = req.get('origin'); // browsers leave Sec-Fetch-Site out on plain http across a network
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== (req.get('x-forwarded-host') || req.get('host'));
+  } catch {
+    return true;
+  }
+}
+
+// ------------------------------------------------------- too many attempts
+
+const WINDOW_MS = 5 * 60_000;
+const attempts = new Map(); // key -> { count, since }
+
+function blocked(key, limit) {
+  const entry = attempts.get(key);
+  return Boolean(entry && Date.now() - entry.since < WINDOW_MS && entry.count >= limit);
+}
+
+function failed(key) {
+  if (attempts.size > 10_000) attempts.clear();
+  const entry = attempts.get(key);
+  if (!entry || Date.now() - entry.since >= WINDOW_MS) attempts.set(key, { count: 1, since: Date.now() });
+  else entry.count += 1;
+}
+
+// ------------------------------------------------------------------ mounting
+
+/**
+ * Puts the sign-in in front of every /api route added after this call. Must come before the JSON body
+ * parser: a client's request is passed on unread.
+ */
+export async function mountSignIn(app) {
+  const accounts = await import('./accounts.js');
+  const { hashPassword, verifyPassword } = await import('./passwords.js');
+  await accounts.loadAccounts();
+  const decoy = await hashPassword(crypto.randomUUID()); // so an unknown username takes as long as a wrong password
+
+  // Open live-update streams per account, closed when its sessions are ended.
+  const streams = new Map();
+  accounts.onSessionsEnded((id) => {
+    for (const res of streams.get(id) ?? []) res.destroy();
+  });
+
+  const userView = (a) => ({ username: a.username, name: a.name, role: a.role, mustChangePassword: a.mustChange });
+  function me({ account }, req) {
+    const viewing = account.role === 'admin' ? accounts.getClient(req.get('x-workspace')) : null;
+    return { authEnabled: true, user: userView(account), workspace: viewing ? { id: viewing.id, name: viewing.name } : null };
+  }
+
+  // A client's Tally Connector: its key says whose dashboard it belongs to. Any other key is left for this
+  // dashboard's own connector routes.
+  app.use('/api/agent', (req, res, next) => {
+    const key = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    const client = accounts.clientByKey(key);
+    if (client) return forward(client.id, req, res);
+    if (!config.connector.enabled && accounts.listClients().length) {
+      return setTimeout(() => res.status(401).json({ error: 'The connection key is wrong. Copy it again from the dashboard.' }), 400);
+    }
+    next();
+  });
+
+  app.use('/api', (req, res, next) => {
+    const path = req.path.replace(/\/+$/, '').toLowerCase() || '/'; // routes ignore case, so this does too
+    if (path === WEBHOOK || path.startsWith('/agent/')) return next();
+    if (fromAnotherSite(req)) return res.status(403).json({ error: 'Not allowed from another website.' });
+
+    req.signedIn = accounts.sessionFor(readCookie(req));
+    if (OPEN.has(path)) return next();
+    if (!req.signedIn) return res.status(401).json(NOT_SIGNED_IN);
+
+    const { account } = req.signedIn;
+    if (account.mustChange && path !== '/auth/password') {
+      return res.status(403).json({ error: 'Choose a new password first.', mustChangePassword: true });
+    }
+    if (path === '/events') {
+      const open = streams.get(account.id) ?? new Set();
+      streams.set(account.id, open.add(res));
+      res.on('close', () => open.delete(res));
+    }
+    if (path.startsWith('/auth/') || path === '/admin' || path.startsWith('/admin/')) return next();
+    if (account.role === 'client') return forward(account.id, req, res); // never anyone else's, whatever is asked
+    // The live-update stream cannot send headers, so it names the client in the address.
+    const workspace = req.get('x-workspace') || (path === '/events' ? String(req.query.workspace ?? '') : '');
+    if (!workspace) return next();
+    if (!accounts.getClient(workspace)) return res.status(404).json({ error: 'That client no longer exists.', noSuchClient: true });
+    return forward(workspace, req, res);
+  });
+
+  const json = express.json({ limit: '20kb' });
+
+  app.get('/api/auth/me', (req, res) => {
+    res.json(req.signedIn ? me(req.signedIn, req) : { authEnabled: true, user: null, workspace: null });
+  });
+
+  app.post('/api/auth/login', json, route(async (req, res) => {
+    const username = String(req.body?.username ?? '').trim().toLowerCase();
+    const password = String(req.body?.password ?? '');
+    const who = `${req.ip}|${username}`;
+    if (blocked(who, 5) || blocked(req.ip, 30)) return res.status(429).json({ error: 'Too many wrong attempts. Wait a few minutes and try again.' });
+
+    const account = accounts.findByUsername(username);
+    const right = await verifyPassword(password, account?.passwordHash ?? decoy);
+    if (!account || !right) {
+      failed(who);
+      failed(req.ip);
+      return res.status(401).json({ error: 'Wrong username or password.' });
+    }
+    if (!account.active) return res.status(403).json({ error: 'This sign-in has not been switched on. Ask your administrator.' });
+
+    attempts.delete(who);
+    const token = await accounts.createSession(account.id);
+    await accounts.noteLogin(account);
+    setCookie(req, res, token, accounts.SESSION_MS / 1000);
+    res.json(me(accounts.sessionFor(token), req));
+  }));
+
+  app.post('/api/auth/logout', route(async (req, res) => {
+    if (req.signedIn) await accounts.endSession(req.signedIn.session);
+    setCookie(req, res, '', 0);
+    res.json({ ok: true });
+  }));
+
+  app.post('/api/auth/password', json, route(async (req, res) => {
+    const { account, session } = req.signedIn;
+    await accounts.changePassword(account, String(req.body?.current ?? ''), String(req.body?.next ?? ''), session.hash);
+    res.json(me(accounts.sessionFor(readCookie(req)), req));
+  }));
+
+  // ------------------------------------------------- the administrator only
+
+  const admin = express.Router();
+  admin.use((req, res, next) => (req.signedIn?.account.role === 'admin' ? next() : res.status(403).json({ error: 'Only the administrator can do this.' })));
+  admin.use(json);
+
+  const clientView = async (c) => ({
+    id: c.id,
+    name: c.name,
+    username: c.username,
+    active: c.active,
+    passwordPending: c.mustChange,
+    connectorKey: accounts.prettyKey(c.connectorKey),
+    createdAt: c.createdAt,
+    lastLoginAt: c.lastLoginAt,
+    status: await clientStatus(c.id),
+  });
+  const notFound = (res) => res.status(404).json({ error: 'Client not found' });
+
+  admin.get('/clients', route(async (_req, res) => {
+    res.json({ clients: await Promise.all(accounts.listClients().map(clientView)) });
+  }));
+
+  admin.post('/clients', route(async (req, res) => {
+    const client = await accounts.createClient(req.body ?? {});
+    startClient(client);
+    res.status(201).json(await clientView(client));
+  }));
+
+  admin.patch('/clients/:id', route(async (req, res) => {
+    const client = await accounts.updateClient(req.params.id, req.body ?? {});
+    if (!client) return notFound(res);
+    res.json(await clientView(client));
+  }));
+
+  admin.post('/clients/:id/new-key', route(async (req, res) => {
+    const client = await accounts.newConnectorKey(req.params.id);
+    if (!client) return notFound(res);
+    await restartClient(client);
+    res.json(await clientView(client));
+  }));
+
+  admin.delete('/clients/:id', route(async (req, res) => {
+    if (!accounts.getClient(req.params.id)) return notFound(res);
+    await accounts.removeClient(req.params.id);
+    await stopClient(req.params.id);
+    res.json({ ok: true }); // its data folder is kept
+  }));
+
+  app.use('/api/admin', admin);
+
+  return {
+    startClients: () => accounts.listClients().forEach(startClient),
+  };
+}

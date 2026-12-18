@@ -7,6 +7,8 @@ import Reports from './pages/Reports.jsx';
 import Invoices from './pages/Invoices.jsx';
 import Receipts from './pages/Receipts.jsx';
 import Ledgers from './pages/Ledgers.jsx';
+import Clients from './pages/Clients.jsx';
+import { useAuth } from './auth.jsx';
 import StockItems from './pages/StockItems.jsx';
 import BankingToTally from './pages/Banking.jsx';
 import { CardEntries, EntryLedgers, EntryReceipts, PurchaseBillsInbox, SalesOrders } from './pages/Entries.jsx';
@@ -30,6 +32,7 @@ const CARD_ENTRY_PATHS = {
 export default function App() {
   const { path, params } = useHashRoute();
   const [status, setStatus] = useTallyStatus();
+  const { user } = useAuth();
 
   let page;
   if (path === 'dashboard') page = <Dashboard status={status} />;
@@ -50,6 +53,7 @@ export default function App() {
   else if (path === 'entries/purchase-bills') page = <PurchaseBillsInbox />;
   else if (path === 'entries/receipts') page = <EntryReceipts />;
   else if (CARD_ENTRY_PATHS[path]) page = <CardEntries kind={CARD_ENTRY_PATHS[path]} />;
+  else if (path === 'admin/clients' && user?.role === 'admin') page = <Clients />;
   else page = <Placeholder path={path} />;
 
   return (

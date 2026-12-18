@@ -182,6 +182,41 @@
   outline-offset: 2px;
 }
 
+/* the administrator is looking at a client's dashboard: hard to miss, so nothing is entered in the wrong books */
+.tb-pill.viewing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--brand-navy);
+  background: var(--brand-navy);
+  color: #fff;
+  white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.tb-pill.viewing b {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tb-pill.viewing svg {
+  flex: none;
+}
+
+/* On a phone only the name is left, and the company menu gives up room, so the account button stays on screen. */
+@media (max-width: 600px) {
+  .tb-pill.viewing b {
+    max-width: 10ch;
+  }
+
+  .topbar:has(.tb-pill.viewing) .company-menu,
+  .topbar:has(.tb-pill.viewing) .tb-sync {
+    display: none;
+  }
+}
+
 /* menus */
 .tb-menu .popover {
   min-width: 189px;

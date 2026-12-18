@@ -6,6 +6,12 @@ Opening it
   (Or open a browser and go to  http://localhost:4000 )
   It also starts by itself when this computer starts.
 
+Signing in
+  Setup shows the first username and password, and keeps them in the file
+  data\admin-login.txt until you choose your own password at the first sign-in.
+  Forgotten it? Add the line  ADMIN_PASSWORD=your-new-password  to  app\.env ,
+  save, double-click  restart.cmd , sign in, then remove the line again.
+
 It only works while
   - Tally is open with your company loaded, and
   - Tally's server is switched on:

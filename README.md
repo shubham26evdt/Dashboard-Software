@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. `npm run dev` starts a development Postgres (see [Database](#database-postgres)), the mock TallyPrime, the WhatsApp simulator (see [WhatsApp](#whatsapp-and-delivery-ticks)), the API (with `node --watch`) and Vite together. The demo books show:
+Open http://localhost:5173 and sign in (see [Sign-in and clients](#sign-in-and-clients)): the first start creates the username `admin` and leaves its password in `data/admin-login.txt`. `npm run dev` starts a development Postgres (see [Database](#database-postgres)), the mock TallyPrime, the WhatsApp simulator (see [WhatsApp](#whatsapp-and-delivery-ticks)), the API (with `node --watch`) and Vite together. The demo books show:
 
 | Figure | Value |
 | --- | --- |
@@ -263,6 +263,36 @@ Limits to know about:
 
 For IT staff, Setup can run without questions: set `TD_NONINTERACTIVE=1` and `TD_TALLY_URL`, `TD_COMPANY`, `TD_MANAGERS` (and `TD_DIR`, `TD_PORT`, `TD_DB_PORT`, `TD_NO_SHORTCUTS=1`, `TD_NO_BROWSER=1`) before starting it.
 
+**First sign-in.** Every new installation starts with the username `admin` and the starting password `Welcome@123` (set in `DEFAULT_SIGN_IN` at the top of `scripts/setup.js`; change it there and build the installer again). The user signs in with it and is made to choose their own password at once; the starting password then stops working. For a different sign-in per client, either:
+
+- build a setup that carries it: `npm run installer -- --admin-user acme.traders --admin-password Welcome-2026` (both flags, the password at least 8 characters and without quote marks). The password is inside that file, so keep it private. Each build empties `installer/out`, so copy the setup file somewhere before building the next client's; or
+- set `TD_ADMIN_USERNAME` and `TD_ADMIN_PASSWORD` before starting an ordinary setup.
+
+The starting password stays in `app\.env` as `ADMIN_START_PASSWORD` and is only used until the first change. If a client forgets their own password afterwards, set `ADMIN_PASSWORD` in `app\.env` and restart.
+
+## Sign-in and clients
+
+The dashboard asks for a sign-in. There is one **administrator**, and one account for each **client** whose TallyPrime connects through the [Tally Connector](#tally-connector-when-the-dashboard-cannot-reach-the-tally-pc).
+
+**Administrator.** The first start creates the username `admin` with a random password and writes both to `<data folder>/admin-login.txt`. You choose your own password at the first sign-in, and the file is deleted. If the password is forgotten, set `ADMIN_PASSWORD` in `.env` and restart.
+
+**Clients** (sidebar → *Clients*):
+
+1. **Add client:** business name, username and a password. Their sign-in is **off** until you switch it on, so accounts can be prepared now and handed out later. They choose their own password at the first sign-in.
+2. **Connector setup:** shows the dashboard address and the client's **own connection key**. Type both into Tally Connector on their PC. Their data syncs whether or not their sign-in is on.
+3. **Open** shows their dashboard in your browser tab, with a *Client: …* label in the top bar. What you enter there goes into their books. Other tabs are not affected.
+
+**Separation.** Each client runs as a separate copy of the dashboard, with its own process and its own database in `<data folder>/clients/<id>/` (back these up too). The copy listens only on the dashboard's own computer and answers only requests the main dashboard passes on after checking the sign-in. *Remove client* ends their sign-in and connector key and keeps their data folder. A client's log is `dashboard.log` in that folder.
+
+**Before you have many clients, or give them access over the internet**
+
+- Each client copy used about 260-290 MB of memory in testing. Plan the server's memory accordingly.
+- Each client uses three local ports from `CLIENT_PORT_BASE` (4600, then 4603, 4606 …).
+- Passwords and connection keys cross the network with every sign-in and sync. Outside your own network, put the dashboard behind **HTTPS** (a reverse proxy that sends `X-Forwarded-Proto`) or a VPN.
+- A client's copy does not send through the WhatsApp Business API (Send opens WhatsApp Web), so nothing goes out from your number on their behalf.
+
+`AUTH=off` removes the sign-in, and the client accounts with it.
+
 ## Tally Connector (when the dashboard cannot reach the Tally PC)
 
 The dashboard normally calls TallyPrime itself (`TALLY_URL`), which only works when both are on the same PC or network. When the dashboard runs somewhere else (a server, the cloud, another office), install the **Tally Connector** on the Tally PC. It is a small program that makes an *outgoing* connection to the dashboard, so nothing is opened on the router and TallyPrime's port 9000 is never exposed.
@@ -300,8 +330,8 @@ Settings are in `%LOCALAPPDATA%\TallyConnector\data\config.json` (it holds the k
 
 Limits to know about:
 
-- **Use HTTPS when the dashboard is not on your own network.** The key is the only protection of this link (the dashboard itself has no sign-in yet), and over plain `http://` on the internet the key and your books can be read in transit. Put the dashboard behind an HTTPS address, or a VPN.
-- **One connector per dashboard.** The key is the dashboard's, not a company's; two connectors with the same key would take each other's requests.
+- **Use HTTPS when the dashboard is not on your own network.** The key is what protects this link, and over plain `http://` on the internet the key, the passwords and your books can be read in transit. Put the dashboard behind an HTTPS address, or a VPN.
+- **One connector per key.** Two connectors with the same key would take each other's requests. For several Tally PCs, add each as a [client](#sign-in-and-clients): every client has its own key.
 - The setup is **not code-signed**: Windows SmartScreen shows "Windows protected your PC" (*More info → Run anyway*).
 - Only tried against the built-in mock Tally. The company list and ledger count in the window are plain TDL collections; check them against the client's real TallyPrime, and run `npm run verify-tally` against a test company first (that script calls TallyPrime directly, so run it on the Tally PC with `TALLY_VIA` unset).
 - The window needs Microsoft Edge or Chrome (Windows 10 and 11 have Edge); without one it opens in the default browser instead.
@@ -314,6 +344,10 @@ Set these as environment variables or in `.env`:
 | --- | --- | --- |
 | `TALLY_VIA` | `direct` | `connector` = reach TallyPrime through the [Tally Connector](#tally-connector-when-the-dashboard-cannot-reach-the-tally-pc) on the Tally PC instead of calling `TALLY_URL` |
 | `CONNECTOR_KEY` | *(made on first start)* | The key the connector must present. Empty = one is made and saved in `<data>/connector-key.txt` |
+| `AUTH` | `on` | `off` removes the sign-in and the client accounts |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | `admin`, *(random, in `<data>/admin-login.txt`)* | The administrator sign-in. A set `ADMIN_PASSWORD` is applied on every start |
+| `CLIENT_PORT_BASE` | `4600` | Each client's own dashboard takes three local ports from here up |
+| `LISTEN_HOST` | *(all addresses)* | `127.0.0.1` accepts connections from this computer only |
 | `TALLY_URL` | `http://localhost:9000` | TallyPrime HTTP endpoint |
 | `TALLY_COMPANY` | *(empty)* | Company to read and write (`SVCURRENTCOMPANY`); empty = Tally's active company |
 | `TALLY_WRITE` | `on` | `off` keeps entries in the dashboard only (a read-only connection) |
@@ -421,6 +455,8 @@ Tally signs debit balances as negative. The parser accepts dates as `1-Apr-25`, 
 | Method & path | Description |
 | --- | --- |
 | `GET /api/health` | Liveness check and whether Tally is connected |
+| `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/password` | Sign-in. Everything else below needs the session cookie, except health, the WhatsApp webhook and the connector's routes |
+| `GET/POST /api/admin/clients`, `PATCH/DELETE /api/admin/clients/:id`, `POST /api/admin/clients/:id/new-key` | Client accounts (administrator only). The administrator reads a client's dashboard by sending `X-Workspace: <client id>` with any other request |
 | `GET /api/status` | Connection status: `connected`, `company`, `lastSyncAt`, `lastError`, `durationMs`, `outbox`: `{ enabled, waiting, failed }`, the entries not in TallyPrime yet and the ones it refused, and `connector`: `{ enabled, online, lastSeenAt, version, host, tallyReachable, reverseSync }` (with `TALLY_VIA=connector`) |
 | `GET /api/agent/hello`, `GET /api/agent/poll`, `POST /api/agent/jobs/:id/result`, `POST /api/agent/sync` | Used by the Tally Connector only; every call needs `Authorization: Bearer <connection key>` (401 otherwise, 404 when `TALLY_VIA` is not `connector`). `poll` is a long poll that hands over the requests for TallyPrime, `result` returns TallyPrime's answer, `sync` is the connector's "Sync Now" |
 | `POST /api/sync` | Sync with Tally now (502 if Tally fails) |
@@ -473,6 +509,8 @@ mock-tally/   server.js (HTTP + XML protocol), data.js (seeded demo books), impo
 mock-whatsapp/ server.js (simulated WhatsApp Business API that sends signed delivery receipts)
               (mock-tally also has demo helpers: POST /__mock/invoice books a new invoice, /__mock/receipt a payment, /__mock/reset restores the books)
 server/       index.js (routes, SSE), config.js
+  auth/       http.js (sign-in in front of the API, client admin routes), accounts.js (accounts and sessions), passwords.js
+  clients/    instances.js (one dashboard per client: starts them, passes requests on to them)
   agent/      bridge.js (the link to the Tally Connector: connection key, request queue, long poll)
   tally/      requests.js (XML envelopes), client.js (HTTP + parsing, imports), parse.js, post.js (entries, bank lines and customer details -> vouchers and masters, and sending them)
   services/   sync.js (polling, snapshot, events), metrics.js (dashboard maths), insights.js (dashboard sections below the priorities),
@@ -488,12 +526,12 @@ scripts/      verify-tally.js (`npm run verify-tally`: checks every kind of writ
 installer/    build.mjs (`npm run installer`), SetupStub.cs (the Setup.exe, shared with the connector's), Install.bat, win/ (start, stop, open, uninstall scripts and the client's readme),
               build-connector.mjs (`npm run connector-installer`), connector-win/ (the same for the Tally Connector)
 connector/    The Tally Connector for the Tally PC, with no libraries of its own: agent.js (the window's server), lib/link.js (the link to the dashboard and to TallyPrime), lib/tally.js, lib/config.js, ui/ (the window), setup.js (the installer's last step)
-client/src/   App.jsx, lib.js (API, formatting, live data, router, CSV export), exportFiles.js (Excel .xlsx and print-to-PDF exports)
+client/src/   App.jsx, auth.jsx (sign-in), lib.js (API, formatting, live data, router, CSV export), exportFiles.js (Excel .xlsx and print-to-PDF exports)
               styles.css, collections.css, sales.css, modals.css, topbar.css, ticks.css, advanced.css, datepicker.css, stock.css, bank.css
   components/ Sidebar, PromoCarousel, ui.jsx (WhatsApp/SMS icons, sortable headers,
               pagination, date range, popover), TopBar.jsx, SendModals.jsx + CollectionModals.jsx (Send on WhatsApp/SMS, add task, history,
               contacts and reminder settings, tax invoice viewer), Ticks.jsx (delivered / read ticks and notification)
-  pages/      Dashboard, CollectionCenter, Invoices, Receipts, Ledgers, Entries (the 14 Create Entries pages), Purchases, Banking, StockItems, Placeholder
+  pages/      Dashboard, CollectionCenter, Invoices, Receipts, Ledgers, Entries (the 14 Create Entries pages), Purchases, Banking, StockItems, Clients, Placeholder
   entries/    config.js (the fields of each entry form); components/EntryForm.jsx is the dialog; components/StatementReview.jsx reviews a bank statement; entries.css
 ```
 

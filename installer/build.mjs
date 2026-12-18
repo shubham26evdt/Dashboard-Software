@@ -58,6 +58,23 @@ fs.writeFileSync(
   JSON.stringify({ name: 'tally-dashboard-app', version: rootPkg.version, private: true, type: 'module', dependencies: Object.fromEntries(RUNTIME.map((n) => [n, version(n)])) }, null, 2),
 );
 
+// Optional: a setup that already carries the sign-in to hand to this client, so nothing has to be typed:
+//   npm run installer -- --admin-user acme --admin-password Welcome-2026
+// They must replace the password at their first sign-in. The password is inside the setup file: keep it private.
+const flag = (name) => {
+  const at = process.argv.indexOf(`--${name}`);
+  return at >= 0 ? process.argv[at + 1] : undefined;
+};
+const adminUser = flag('admin-user');
+const adminPassword = flag('admin-password');
+if (adminUser || adminPassword) {
+  if (!adminUser || !adminPassword) throw new Error('Give both --admin-user and --admin-password (or neither).');
+  if (!/^[a-z0-9][a-z0-9._@-]{2,59}$/.test(adminUser.toLowerCase())) throw new Error('--admin-user: 3 to 60 characters, letters, numbers, dot, dash, underscore or @.');
+  if (adminPassword.length < 8 || adminPassword.length > 200 || /['"`]/.test(adminPassword)) throw new Error('--admin-password: at least 8 characters, without quote marks.');
+  fs.writeFileSync(path.join(APP, 'preset.json'), JSON.stringify({ adminUsername: adminUser.toLowerCase(), adminPassword }, null, 2));
+  console.log(`  This setup carries the sign-in: username ${adminUser.toLowerCase()}`);
+}
+
 step('Installing the app\'s libraries');
 run('npm', ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline'], { cwd: APP });
 
