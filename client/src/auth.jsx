@@ -12,6 +12,15 @@ const AuthContext = createContext({ authEnabled: false, user: null, workspace: n
 /** { authEnabled, user: { name, username, role }, workspace: the client the administrator is looking at, signOut, ... } */
 export const useAuth = () => useContext(AuthContext);
 
+/**
+ * A refresh, or a page opened afresh, asks for the sign-in again: the sign-in is ended before the page loads. The one
+ * exception is the reload the dashboard makes itself when the administrator switches to a client's dashboard (openClient).
+ * It is read once, when the page loads, because React runs effects twice in development.
+ */
+const KEEP_KEY = 'td-keep-signed-in';
+let keepThisLoad = sessionStorage.getItem(KEEP_KEY) === '1';
+sessionStorage.removeItem(KEEP_KEY);
+
 function reloadAtStart() {
   window.location.hash = '';
   window.location.reload();
@@ -29,6 +38,7 @@ function signOut() {
 /** Shows a client's dashboard in this tab (administrator only); '' goes back to the dashboard's own. */
 function openClient(id) {
   setWorkspaceId(id);
+  sessionStorage.setItem(KEEP_KEY, '1');
   reloadAtStart();
 }
 
@@ -40,8 +50,15 @@ export default function AuthGate({ children }) {
 
   const load = useCallback(() => {
     setUnreachable(false);
-    api('/auth/me')
+    const start = keepThisLoad
+      ? Promise.resolve()
+      : api('/auth/logout', { method: 'POST' })
+          .catch(() => {})
+          .then(() => setWorkspaceId(''));
+    start
+      .then(() => api('/auth/me'))
       .then((answer) => {
+        keepThisLoad = false;
         if (!answer.workspace) setWorkspaceId('');
         setMe(answer);
       })

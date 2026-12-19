@@ -274,7 +274,7 @@ The starting password stays in `app\.env` as `ADMIN_START_PASSWORD` and is only 
 
 The dashboard asks for a sign-in. There is one **administrator**, and one account for each **client** whose TallyPrime connects through the [Tally Connector](#tally-connector-when-the-dashboard-cannot-reach-the-tally-pc).
 
-**How long a sign-in lasts.** The browser forgets it when it is closed, so opening the dashboard again asks for the sign-in. A browser that stays open is signed out after 12 hours (`SESSION_MS` in `server/auth/accounts.js`). *Sign out* ends it at once.
+**How long a sign-in lasts.** Every time the page loads (a refresh, a new tab, a pasted link, reopening the browser) the dashboard asks for the sign-in again, because loading the page ends the previous one (`auth.jsx`). The only reload that keeps it is the one the dashboard makes itself when the administrator opens a client. As a backstop, the browser forgets the sign-in when it is closed and the server ends it after 12 hours (`SESSION_MS` in `server/auth/accounts.js`). Opening a second tab signs the first one out, since they share one sign-in.
 
 **Administrator.** The first start creates the username `admin` with a random password and writes both to `<data folder>/admin-login.txt`. You choose your own password at the first sign-in, and the file is deleted. If the password is forgotten, set `ADMIN_PASSWORD` in `.env` and restart.
 
