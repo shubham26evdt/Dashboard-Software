@@ -16,21 +16,17 @@ import { EventEmitter } from 'node:events';
 import { config } from '../config.js';
 import { createHash } from 'node:crypto';
 import { customerForTally, customersToSend, deleteEntry, getEntry, lastNumber, listEntries, reserveNumber, setCustomerTally, updateEntry } from '../store/db.js';
-import { dropLines, getLine, learnRule, lineCounts, linesOf, maxNumber, updateLine } from '../store/bank.js';
-import { BANK_LINE_PREFIX, VOUCHER_KINDS, forgetLedgerNames, isPostable, isRejection, removeEntry, sendBankLine, sendCustomerDetails, sendEntry } from '../tally/post.js';
-import { payeeKey } from './bankMatch.js';
+import { VOUCHER_KINDS, forgetLedgerNames, isPostable, isRejection, removeEntry, sendCustomerDetails, sendEntry } from '../tally/post.js';
 import { getSnapshot, syncEvents, syncNow } from './sync.js';
 
 export const outboxEvents = new EventEmitter();
 const changed = () => outboxEvents.emit('changed');
 
-/** Bills and bank statements wait for a person's approval before they go to TallyPrime; every other kind goes when it is saved. */
-const NEEDS_APPROVAL = ['purchase-bills', 'bank-statements'];
+/** Purchase bills wait for a person's approval before they go to TallyPrime; every other kind goes when it is saved. */
+const NEEDS_APPROVAL = ['purchase-bills'];
 const waitingStatus = (kind) => (NEEDS_APPROVAL.includes(kind) ? 'approved' : 'not_synced');
 
-/** A statement with no lines read out of it (an old one, or only a name) has nothing to post. */
-const hasWork = (e) => e.kind !== 'bank-statements' || lineCounts(e.id).total > 0;
-const canSend = (e) => isPostable(e.kind) && hasWork(e) && !(NEEDS_APPROVAL.includes(e.kind) && e.status === 'review');
+const canSend = (e) => isPostable(e.kind) && !(NEEDS_APPROVAL.includes(e.kind) && e.status === 'review');
 /** Not in TallyPrime (yet): never sent, could not be reached, or refused. */
 const isUnsent = (e) => canSend(e) && ['not_synced', 'approved', 'error'].includes(e.status);
 /** Could not be reached on an earlier try: worth trying again by itself. */
@@ -144,105 +140,10 @@ function refreshSoon() {
   refreshTimer = setTimeout(() => syncNow().catch(() => {}), 300);
 }
 
-const partyKinds = () => {
-  const map = new Map();
-  for (const l of getSnapshot()?.ledgers ?? []) {
-    map.set(l.name.toLowerCase(), /debtors/i.test(l.primary) ? 'debtor' : /creditors/i.test(l.primary) ? 'creditor' : null);
-  }
-  return map;
-};
-
-/** The next number of a bank-line voucher series (DB-BR-0001 ...), never used twice. */
-async function nextLineNumber(type) {
-  const prefix = BANK_LINE_PREFIX[type];
-  return `${prefix}-${String(await reserveNumber(prefix, maxNumber(prefix))).padStart(4, '0')}`;
-}
-
-/**
- * Sends the lines of a bank statement that are still to go, one by one, and sets the statement's status from the
- * result: posted when none is left, error when TallyPrime refused some, approved (waiting) when it could not be reached.
- * A line TallyPrime refuses does not hold up the others; no connection stops the run, as the rest would fail the same way.
- */
-async function attemptStatement(entry) {
-  const tries = (entry.tallyTries || 0) + 1;
-  await updateEntry(entry.id, { tallyTries: tries });
-
-  const kinds = partyKinds();
-  const deps = {
-    bank: String(entry.details?.bank ?? '').trim(),
-    suspense: entry.details?.suspense === true ? config.tallyWrite.suspenseLedger : '',
-    cache: new Map(),
-    partyKind: (name) => kinds.get(name.toLowerCase()) ?? null,
-    billsFor: (party, incoming) =>
-      ((incoming ? getSnapshot()?.receivables : getSnapshot()?.payables) ?? [])
-        .filter((b) => b.party === party)
-        .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
-        .map((b) => ({ ref: b.ref, amount: b.amount })),
-  };
-
-  let unreachable = '';
-  const todo = linesOf(entry.id).filter((l) => l.status === 'new' || l.status === 'error');
-  for (const line of todo) {
-    if (unreachable) break;
-    const lineTries = line.tallyTries + 1;
-    // The attempt is written down first, so a stop half-way makes the next try look for the voucher before creating it.
-    await updateLine(line.id, { tallyTries: lineTries });
-    const adopt = Boolean(line.number) && !line.tallyId && line.status !== 'error';
-    try {
-      let done;
-      for (let round = 0; ; round += 1) {
-        try {
-          done = await sendBankLine(getLine(line.id), {
-            ...deps,
-            adopt,
-            assignNumber: async (type, fresh) => {
-              const current = getLine(line.id);
-              if (current.number && !fresh) return current.number;
-              const number = await nextLineNumber(type);
-              await updateLine(line.id, { number });
-              return number;
-            },
-          }, { fresh: round > 0 });
-          break;
-        } catch (err) {
-          // TallyPrime already has a voucher with a number the dashboard gave out (one it cancelled, say): take the next.
-          if (!(/already exists/i.test(err.message) && round < 5)) throw err;
-        }
-      }
-      await updateLine(line.id, { status: 'posted', tallyId: done.tallyId, tallyError: '', tallyAt: new Date().toISOString(), number: done.number });
-      // What a person confirmed is worth remembering: the next statement fills this payee in by itself.
-      if (line.ledger) await learnRule(payeeKey(line.narration), line.ledger).catch(() => {});
-    } catch (err) {
-      const refused = isRejection(err);
-      await updateLine(line.id, { status: refused ? 'error' : 'new', tallyError: err.message });
-      if (!refused) unreachable = err.message;
-      console.warn(`[tally] Could not send line ${line.lineNo} of ${entry.party}: ${err.message}`);
-    }
-  }
-
-  const left = linesOf(entry.id);
-  const failed = left.filter((l) => l.status === 'error');
-  const posted = left.filter((l) => l.status === 'posted').length;
-  const changes = { tallyTries: tries };
-  if (unreachable) {
-    Object.assign(changes, { status: 'approved', tallyError: unreachable });
-  } else if (failed.length) {
-    Object.assign(changes, { status: 'error', tallyError: `${failed.length} of ${left.filter((l) => l.status !== 'skipped').length} lines were refused. ${failed[0].tallyError}` });
-  } else {
-    Object.assign(changes, { status: 'posted', tallyError: '', tallyAt: new Date().toISOString() });
-    console.log(`[tally] Posted ${posted} lines of ${entry.party} to TallyPrime`);
-  }
-  const saved = await updateEntry(entry.id, changes);
-  if (posted) refreshSoon();
-  changed();
-  return saved;
-}
-
 /** Sends one entry (creates it in TallyPrime, or alters it there when it was sent before) and records the outcome. */
 async function attempt(id) {
   const entry = getEntry(id);
   if (!entry || !config.tallyWrite.enabled || !canSend(entry)) return entry;
-  if (entry.kind === 'bank-statements') return attemptStatement(entry);
 
   const tries = (entry.tallyTries || 0) + 1;
   // A first send that never got an answer may have got through: look before creating it again. Decided before
@@ -346,7 +247,6 @@ export function removeEntryEverywhere(id, { force = false } = {}) {
       }
     }
     await deleteEntry(id);
-    if (entry.kind === 'bank-statements') dropLines(id);
     if (entry.kind === 'ledger') forgetLedgerNames();
     changed();
     return { found: true, removed: true };

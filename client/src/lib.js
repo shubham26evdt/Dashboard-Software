@@ -72,29 +72,6 @@ export const updateEntry = (id, changes) => api(`/entries/${encodeURIComponent(i
 export const deleteEntry = (id, { force = false } = {}) => api(`/entries/${encodeURIComponent(id)}${force ? '?force=1' : ''}`, { method: 'DELETE' });
 /** Sends one entry to TallyPrime (again). Resolves to the entry, with its new status. */
 export const sendEntryToTally = (id) => api(`/entries/${encodeURIComponent(id)}/send`, { method: 'POST' });
-// Bank statements (Banking To Tally): a file is read into transactions, each gets a ledger, and posting sends them to TallyPrime.
-/** Uploads a statement file (.xls, .xlsx, .csv). Resolves to the new statement; rejects with the reason it could not be read. */
-export async function uploadStatement(file) {
-  const res = await fetch(`/api/bank-statements?name=${encodeURIComponent(file.name)}`, {
-    method: 'POST',
-    headers: { ...workspaceHeader(), 'Content-Type': 'application/octet-stream' },
-    body: file,
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    noticeSignedOut(data);
-    const error = new Error(data?.error || `Upload failed (HTTP ${res.status})`);
-    error.status = res.status;
-    throw error;
-  }
-  return data;
-}
-export const getStatement = (id) => api(`/bank-statements/${encodeURIComponent(id)}`);
-/** Saves the choices made so far: { bank?, suspense?, lines: [{ id, ledger?, invoices?, skip? }] }. */
-export const saveStatement = (id, body) => api(`/bank-statements/${encodeURIComponent(id)}`, { method: 'PUT', body });
-/** Saves the choices and sends the statement's lines to TallyPrime. Resolves to { statement, view }. */
-export const postStatement = (id, body) => api(`/bank-statements/${encodeURIComponent(id)}/post`, { method: 'POST', body });
-
 /** Sends every entry that is not in TallyPrime yet. Resolves to { tried, sent, failed, waiting, firstError }. */
 export const sendPendingToTally = (kind) => api('/entries/send-pending', { method: 'POST', body: kind ? { kind } : {} });
 

@@ -44,8 +44,7 @@ export const VOUCHER_KINDS = {
 };
 const MASTER_KINDS = ['ledger', 'stock-item'];
 
-/** Bank statements are posted line by line (see sendBankLine), not as one entry. */
-export const isPostable = (kind) => kind in VOUCHER_KINDS || MASTER_KINDS.includes(kind) || kind === 'bank-statements';
+export const isPostable = (kind) => kind in VOUCHER_KINDS || MASTER_KINDS.includes(kind);
 
 // ------------------------------------------------------------------ plumbing
 
@@ -130,8 +129,6 @@ async function findVoucher(type, number, date) {
   const found = parseVoucherLookup(await ask(requests.voucherByNumber({ type, number, from: day, to: day, ...company() })));
   return found.find((v) => same(v.type, type) && !v.cancelled && (same(v.number, number) || same(v.reference ?? '', number)));
 }
-
-const voucherExists = async (type, number, date) => Boolean(await findVoucher(type, number, date));
 
 /** The number TallyPrime gave the voucher with this id, or '' when it cannot be read. */
 async function numberOf(id, date) {
@@ -686,103 +683,6 @@ async function deleteMaster(entry) {
   const tagName = prior.m === 'ledger' ? 'LEDGER' : 'STOCKITEM';
   await importIt(importMastersRequest(`<${tagName} NAME="${attr(prior.n)}" ACTION="Delete"><NAME.LIST>${tag('NAME', prior.n)}</NAME.LIST></${tagName}>`, company()));
   if (prior.m === 'ledger') forgetLedgerNames();
-}
-
-// ------------------------------------------------------------ bank statement lines
-
-/** The number series of the vouchers a statement makes. */
-export const BANK_LINE_PREFIX = { Receipt: 'DB-BR', Payment: 'DB-BP', Contra: 'DB-BC' };
-
-/** How the money moved, as TallyPrime names it, judged from the bank's own words. */
-function bankTypeOf(narration) {
-  if (/\bchq\b|cheque|\bclg\b|clearing/i.test(narration)) return 'Cheque/DD';
-  if (/neft|rtgs|imps|\bupi\b|\bach\b|\becs\b|nach|e-?fund/i.test(narration)) return 'e-Fund Transfer';
-  return 'Others';
-}
-
-const CASH_OR_BANK = /^(cash-in-hand|bank accounts|bank od a\/c)$/i;
-
-/** The ledger a line goes to and what TallyPrime calls its group; `cache` spares asking again for each line. */
-async function counterLedger(name, deps) {
-  const key = name.toLowerCase();
-  if (deps.cache.has(key)) return deps.cache.get(key);
-  assertName(name, 'The ledger name');
-  let found = parseMasters(await ask(requests.ledgerByName(name, company())), 'LEDGER').find((l) => same(l.name, name));
-  if (!found && same(name, W.suspenseLedger)) {
-    await importIt(importMastersRequest(ledgerMaster({ name, group: 'Suspense A/c' }, 'Create'), company()));
-    found = { name, parent: 'Suspense A/c' };
-  }
-  if (!found) throw new PostError(`Ledger "${name}" is not in TallyPrime. Create it first (Create Entries > Ledger), then post this again.`);
-  deps.cache.set(key, found);
-  return found;
-}
-
-/**
- * Sends one line of a bank statement to TallyPrime as a voucher: a Receipt when money came in, a Payment when it went
- * out, a Contra when the other ledger is cash or a bank account. `deps`:
- *   bank          the bank ledger of the statement
- *   suspense      the ledger for lines with none ('' = such lines are refused)
- *   cache         a Map shared by the lines of one statement
- *   partyKind(n)  'debtor', 'creditor' or null for a ledger name
- *   billsFor(party, incoming)  the party's open bills [{ ref, amount }]
- *   assignNumber(type, fresh)  gives the line its voucher number (and saves it before anything is sent)
- *   adopt         an earlier try may have got through
- * Returns { tallyId, ledger } (ledger is the one it went to).
- */
-export async function sendBankLine(line, deps, { fresh = false } = {}) {
-  const incoming = line.credit > 0;
-  const a = round2(incoming ? line.credit : line.debit);
-  if (!(a > 0)) throw new PostError('The line has no amount.');
-  if (!deps.bank) throw new PostError('Choose the bank ledger of this statement.');
-  const name = (line.ledger || deps.suspense || '').trim();
-  if (!name) throw new PostError('This line has no ledger. Choose one, or post unmatched lines to Suspense.');
-  if (same(name, deps.bank)) throw new PostError('The ledger of a line cannot be the bank ledger itself.');
-
-  const bank = await counterLedger(deps.bank, deps).catch((err) => {
-    throw err instanceof PostError ? new PostError(`Bank ledger "${deps.bank}" is not in TallyPrime.`) : err;
-  });
-  const counter = await counterLedger(name, deps);
-  const contra = CASH_OR_BANK.test(counter.parent) || same(name, W.cashLedger);
-  const type = contra ? 'Contra' : incoming ? 'Receipt' : 'Payment';
-  const number = await deps.assignNumber(type, fresh);
-  const kind = contra ? null : deps.partyKind(counter.name);
-
-  // Settling bills: the ones the line names, in order, and the rest on account (parties only).
-  let allocations = '';
-  if (kind) {
-    const open = new Map(deps.billsFor(counter.name, incoming).map((b) => [b.ref, b.amount]));
-    const sign = incoming ? 1 : -1;
-    let left = a;
-    for (const ref of line.invoices ?? []) {
-      if (left <= 0) break;
-      const paid = round2(Math.min(left, open.get(ref) ?? left));
-      if (paid <= 0) continue;
-      allocations += bill(ref, 'Agst Ref', sign * paid);
-      left = round2(left - paid);
-    }
-    if (left > 0) allocations += bill(number, 'On Account', sign * left);
-  }
-  const bankAlloc = (amount) => `<BANKALLOCATIONS.LIST>${tag('TRANSACTIONTYPE', bankTypeOf(line.narration))}${tag('AMOUNT', money(amount))}</BANKALLOCATIONS.LIST>`;
-  const inner = incoming
-    ? ledgerLine(deps.bank, -a, { bank: bankAlloc(-a) }) + ledgerLine(counter.name, a, { party: Boolean(kind), allocations })
-    : ledgerLine(counter.name, -a, { party: Boolean(kind), allocations }) + ledgerLine(deps.bank, a, { bank: bankAlloc(a) });
-
-  const narration = [line.narration, line.ref && !line.narration.includes(line.ref) ? `Ref ${line.ref}` : ''].filter(Boolean).join(' ').slice(0, 240);
-  const tallyId = voucherId(type, line.date, number);
-  const exists = deps.adopt && !fresh && (await voucherExists(type, number, line.date));
-  const xml = voucherXml({
-    type,
-    action: exists ? 'Alter' : 'Create',
-    ident: exists ? { date: line.date, number } : null,
-    view: 'Accounting Voucher View',
-    date: line.date,
-    number,
-    party: kind ? counter.name : '',
-    narration,
-    inner,
-  });
-  await importIt(importVouchersRequest(xml, company()));
-  return { tallyId, ledger: counter.name, number, type, bankLedger: bank.name };
 }
 
 // ------------------------------------------------------- customer details

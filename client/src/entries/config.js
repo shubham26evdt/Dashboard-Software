@@ -87,22 +87,6 @@ export const ENTRY_KINDS = {
     defaults: () => ({ dueDate: addDaysIso(isoToday(), 30) }),
   },
 
-  // A bank statement file that has arrived (uploaded or forwarded). Only its name and what you add here is kept.
-  'bank-statements': {
-    label: 'Statement',
-    reviewTitle: 'Review statement',
-    keptHere: true, // the file itself is not read, so there is nothing to send to TallyPrime
-    fields: [
-      text('party', 'File name', { required: true, placeholder: 'For example, Acct_Statement_05112026.xlsx' }),
-      text('bank', 'Bank ledger in Tally', { suggest: 'ledgers', placeholder: 'For example, HDFC Current A/c', ...half }),
-      text('account', 'Account ending (optional)', { placeholder: 'Last four digits', ...half }),
-      text('periodFrom', 'Statement from', { type: 'date', ...half }),
-      text('periodTo', 'Statement to', { type: 'date', ...half }),
-      text('date', 'Captured on', { type: 'date', hidden: true }),
-      narration('Notes (optional)'),
-    ],
-  },
-
   'purchase-order': {
     label: 'Purchase Order',
     fields: [

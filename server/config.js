@@ -96,8 +96,6 @@ export const config = {
     /** Where receipts that are not cash are deposited. Empty = the first ledger under Bank Accounts. */
     bankLedger: (process.env.TALLY_BANK_LEDGER || '').trim(),
     godown: (process.env.TALLY_GODOWN || 'Main Location').trim(),
-    /** Where bank statement lines with no ledger go, when a person chooses to post them anyway. */
-    suspenseLedger: (process.env.TALLY_SUSPENSE_LEDGER || 'Suspense').trim(),
     /** The tax and rounding ledgers of an item invoice. Created in TallyPrime when missing. */
     cgstLedger: (process.env.TALLY_CGST_LEDGER || 'Output CGST').trim(),
     sgstLedger: (process.env.TALLY_SGST_LEDGER || 'Output SGST').trim(),

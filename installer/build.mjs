@@ -49,10 +49,9 @@ for (const file of ['run-all.js', 'setup.js']) fs.copyFileSync(path.join(ROOT, '
 
 // Only what runs on the client's PC (the screens are already built), at the exact versions tested here.
 const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-// xlsx (reads bank statements) is only published at its own address, not on the npm registry, so it keeps its address.
-const RUNTIME = ['dotenv', 'express', 'fast-xml-parser', 'pg', '@electric-sql/pglite', '@electric-sql/pglite-socket', 'xlsx'];
+const RUNTIME = ['dotenv', 'express', 'fast-xml-parser', 'pg', '@electric-sql/pglite', '@electric-sql/pglite-socket'];
 const installed = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules', name, 'package.json'), 'utf8')).version;
-const version = (name) => (/^https?:/.test(rootPkg.dependencies?.[name] ?? '') ? rootPkg.dependencies[name] : installed(name));
+const version = installed;
 fs.writeFileSync(
   path.join(APP, 'package.json'),
   JSON.stringify({ name: 'tally-dashboard-app', version: rootPkg.version, private: true, type: 'module', dependencies: Object.fromEntries(RUNTIME.map((n) => [n, version(n)])) }, null, 2),

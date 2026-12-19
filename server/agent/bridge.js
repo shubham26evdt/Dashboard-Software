@@ -8,8 +8,8 @@
 //   3. it posts each XML to the local TallyPrime and sends the answer to POST /api/agent/jobs/:id/result
 //   4. request() resolves with TallyPrime's own bytes
 //
-// Because only the transport changes, everything that reads or writes Tally (sync, vouchers, masters,
-// bank statements) works exactly as it does when the dashboard calls Tally directly.
+// Because only the transport changes, everything that reads or writes Tally (sync, vouchers, masters)
+// works exactly as it does when the dashboard calls Tally directly.
 //
 // Every route needs the connection key (Authorization: Bearer <key>).
 

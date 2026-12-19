@@ -168,38 +168,10 @@ ALTER TABLE entries ADD COLUMN IF NOT EXISTS tally_error text NOT NULL DEFAULT '
 ALTER TABLE entries ADD COLUMN IF NOT EXISTS tally_at    timestamptz;
 ALTER TABLE entries ADD COLUMN IF NOT EXISTS tally_tries integer NOT NULL DEFAULT 0;
 
--- The transactions read out of an uploaded bank statement (one row per line of the statement). A person picks
--- the ledger each belongs to; posting turns it into a Payment, Receipt or Contra voucher in TallyPrime.
-CREATE TABLE IF NOT EXISTS bank_lines (
-  id           text PRIMARY KEY,
-  statement_id text NOT NULL REFERENCES entries (id) ON DELETE CASCADE,
-  line_no      integer NOT NULL,
-  txn_date     date NOT NULL,
-  narration    text NOT NULL DEFAULT '',
-  ref          text NOT NULL DEFAULT '',
-  debit        numeric NOT NULL DEFAULT 0,
-  credit       numeric NOT NULL DEFAULT 0,
-  balance      numeric,
-  fingerprint  text NOT NULL DEFAULT '',
-  ledger       text NOT NULL DEFAULT '',
-  invoices     jsonb NOT NULL DEFAULT '[]',
-  status       text NOT NULL DEFAULT 'new',
-  skip_reason  text NOT NULL DEFAULT '',
-  number       text NOT NULL DEFAULT '',
-  tally_id     text,
-  tally_error  text NOT NULL DEFAULT '',
-  tally_at     timestamptz,
-  tally_tries  integer NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS bank_lines_statement ON bank_lines (statement_id, line_no);
-
--- What was learned from lines that were posted: the words of a payee -> the ledger it belongs to.
-CREATE TABLE IF NOT EXISTS bank_rules (
-  key        text PRIMARY KEY,
-  ledger     text NOT NULL,
-  uses       integer NOT NULL DEFAULT 1,
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
+-- Bank statement import was taken out of the dashboard: what it kept (the statements and their lines) goes too.
+DROP TABLE IF EXISTS bank_lines;
+DROP TABLE IF EXISTS bank_rules;
+DELETE FROM entries WHERE kind = 'bank-statements';
 
 CREATE TABLE IF NOT EXISTS snapshots (
   date          date PRIMARY KEY,

@@ -33,10 +33,6 @@ The dashboard works both ways with TallyPrime.
     TALLY_WRITE=on  to  TALLY_WRITE=off , save it and double-click  restart.cmd .
   - Contact details (email, phone) and payment terms you save for a customer are also
     written onto that customer's ledger in Tally. Nothing in Tally is ever blanked.
-  - Banking To Tally: upload a bank statement (.xls, .xlsx or .csv), check the ledger
-    suggested for each line, then "Approve & post". Each line becomes a Receipt, Payment
-    or Contra voucher in Tally. The customers, suppliers and ledgers you pick must
-    already exist in Tally. A line is never posted twice.
   - Entries that TallyPrime refuses show the reason. Tally also keeps a list of what
     it rejected in the file  Tally.imp  in its own folder.
 

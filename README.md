@@ -66,12 +66,10 @@ Open http://localhost:5173 and sign in (see [Sign-in and clients](#sign-in-and-c
   - **Debit Notes:** debit-note vouchers with total, balance, status (Closed when it is fully adjusted against bills, Open otherwise) and Tally's reference number.
   The demo books include 12 paid purchase bills (each settled by one of the 12 payments) and two debit notes (one open, one closed), so these pages are not empty. They are in `mock-tally/data.js`; restart `npm run dev` to pick them up.
 - **Stock Items:** one row per stock item with what was sold (quantity, value before tax, average sales price, last sale date) and what is in stock now (quantity, value, average cost price, which is Tally's closing rate). The sold figures count the sales vouchers of the last 12 months, or only the period picked in the date range. Search by name; filter by inventory (in stock, out of stock, negative, not sold in the period), by group and by category; sort any column; *Export Excel*. *Add Stock Item* opens the Create Entries form: an item added there is sent to TallyPrime as a stock item and then comes back in the table with the rest. Until TallyPrime has it, its row has a **Not synced** (or **Refused**) tag and opens again when you click it. The sales figures come from a second, optional request to Tally; if Tally refuses it the sold columns show a dash.
-- **Banking To Tally:** an inbox for bank statements, in the same style as the Purchase Bills inbox. *Upload Excel* (and the *Upload Statement* button) take .xls, .xlsx or .csv files by drag and drop or browse; each is read into its transactions. A statement is **To review**; *Review* opens every transaction with a suggested ledger, and *Approve & post* sends the lines to TallyPrime as Receipt, Payment and Contra vouchers (see [Writing to TallyPrime](#writing-to-tallyprime)). A statement is **Posted** when all its lines are, **Approved** while TallyPrime could not be reached, and **Error** while it refused some. The *WhatsApp forward* card is shown as not connected (it needs a WhatsApp Business number) and *Email inbox* says Coming Soon. The demo has six sample statements with ten transactions each.
 - **Create Entries** (14 pages: Invoice, Sales Order, Ledger, Purchase Bills, Purchase Order, Debit Note, Credit Note, Delivery Note, Receipt Note, Stock Item, Contra Entry, Stock Journal, Receipts, Journals). Each lists the entries made *in the dashboard* and has a "Create ..." button that opens a form for that kind (customer or vendor suggested from TallyPrime, open invoices to tick on a receipt, stock groups, and so on). Click a row to edit it; the dialog also deletes. Entries are saved in the dashboard's own database (table `entries`) **and sent to TallyPrime when they are saved**, so they change the books: see [Writing to TallyPrime](#writing-to-tallyprime). Details worth knowing:
   - *Invoice* is the "Created Invoice" tab, which also appears on Sales → Invoices; *Share* opens WhatsApp with the details typed in (you pick the chat) or copies them; *Create E-Invoice* needs a GST portal login and only says so.
   - *Purchase Bills* is an inbox: new bills are **To review**, *Approve* sends the bill to TallyPrime as a Purchase voucher: it moves to **Posted**, or to **Error** with TallyPrime's reason (or stays **Approved** if TallyPrime cannot be reached, and is sent later). The *Upload PDF / image* card takes files by drag and drop or browse, but only keeps each file's name as a note on a new bill (nothing is read or stored). The *WhatsApp forward* card is shown as not connected: it needs a WhatsApp Business number.
   - In demo mode (`DEMO_DATA` not `off`) a few sample entries are added once so the pages are not empty; they can be edited or deleted and stay deleted. With `DEMO_DATA=off` the pages start empty.
-- **Sidebar sections that are not built yet:** PDCs (Received, Issued). They are in the menu and open a page that says "Not built yet" and what the section will do.
 - There are no Campaign, Sell or Communication sections. Messages sent are still recorded (see `GET /api/reminders`) and each customer's history is in the Collection Center (**History**).
 
 Sending a reminder, invoice or receipt only records it in the communication log (shown per customer under **History** in the Collection Center). Delivery through WhatsApp, email or SMS providers is listed under production next steps.
@@ -120,7 +118,6 @@ TallyPrime holds the accounting books and is only ever read. Everything the app 
 | `reminders` | The communication log: every message sent and call logged, with recipients and text |
 | `customers` | Contacts, account manager, CRM stage, payment term and auto-reminder schedule (type, interval or days) per customer |
 | `settings` | App settings (auto-reminders for all customers) |
-| `bank_lines`, `bank_rules` | The transactions read out of uploaded bank statements (date, narration, amount, the ledger chosen, and how posting went), and the payee -> ledger rules learned from posted lines |
 | `entries` | What was entered on the Create Entries screens (kind, date, party, amount, status, and a `details` column for the fields of that kind). Each is sent to TallyPrime when saved; `tally_id`, `tally_error`, `tally_at` and `tally_tries` record how that went |
 | `snapshots` | One row of totals per day, for month-over-month figures |
 | `meta` | Schema version and the month the demo data was made for |
@@ -303,7 +300,7 @@ The dashboard normally calls TallyPrime itself (`TALLY_URL`), which only works w
 dashboard  <--- (the connector calls out and waits here) ---  Tally Connector  ---> TallyPrime (localhost:9000)
 ```
 
-The dashboard asks for something (a sync, an invoice to save, a bank-statement line); the connector takes the request, sends it to the local TallyPrime and carries the answer back. Only the transport changes: reading, writing, retrying and the "N to send to TallyPrime" queue all work as described above.
+The dashboard asks for something (a sync, an invoice to save, a ledger to create); the connector takes the request, sends it to the local TallyPrime and carries the answer back. Only the transport changes: reading, writing, retrying and the "N to send to TallyPrime" queue all work as described above.
 
 **Set it up (three steps)**
 
@@ -357,7 +354,6 @@ Set these as environment variables or in `.env`:
 | `TALLY_SALES_RETURN_LEDGER`, `TALLY_PURCHASE_RETURN_LEDGER` | `Sales Returns`, `Purchase Returns` | The same for credit notes and debit notes |
 | `TALLY_CASH_LEDGER`, `TALLY_BANK_LEDGER` | `Cash`, *(empty)* | Where cash receipts and other receipts go. Empty bank = the first ledger under Bank Accounts |
 | `TALLY_GODOWN`, `TALLY_POST_GST` | `Main Location`, `off` | Godown used on stock vouchers; `on` also sends the GST rate of a new stock item |
-| `TALLY_SUSPENSE_LEDGER` | `Suspense` | The ledger bank statement lines go to when you choose to post them without one. Created under Suspense A/c if missing |
 | `SYNC_INTERVAL_MS` | `15000` | Poll interval while connected |
 | `TALLY_TIMEOUT_MS` | `20000` | Timeout per Tally request |
 | `PORT` | `4000` | Connector API port (the Vite proxy follows it) |
@@ -398,7 +394,6 @@ The sync works both ways. What TallyPrime holds is read into the dashboard every
 | Stock Journal | A **Stock Journal**: the source item consumed, the destination item produced |
 | Ledger | A ledger master: group, GSTIN, phone and opening balance (bill-wise for debtors and creditors) |
 | Stock Item | A stock item master with its opening quantity, rate and value. Its unit and stock group are created first if they are missing. The GST rate is only sent with `TALLY_POST_GST=on` |
-| Bank statements | One **Receipt**, **Payment** or **Contra** voucher per transaction, when the statement is approved (see *Bank statements* below) |
 | Customer contacts and payment term | Saved in *Set Contact Details* or *Advanced settings*: written onto the customer's **ledger** as its email, CC emails, mobile and second phone number (the primary contact first) and its default credit period. Only contacts someone saved are sent, never the invented demo ones, and nothing is ever blanked in TallyPrime. The same retry and *N to send* handling as entries applies |
 
 **What an entry says about itself**
@@ -406,14 +401,6 @@ The sync works both ways. What TallyPrime holds is read into the dashboard every
 - **Posted**: TallyPrime has it. Editing it changes it there too (a voucher is *altered*, a master is *altered*, renames included). Deleting it removes it there first: a voucher is *cancelled* (TallyPrime keeps its number), a ledger or stock item is *deleted*. If TallyPrime will not let it go, for example a ledger that has vouchers, you are asked whether to remove only the dashboard's copy.
 - **Error**: TallyPrime answered and refused. Its reason is shown in the dialog (the form stays open so you can fix it) and when you hover over the chip. Save again to send it again.
 - **Not synced**: saved here but not in TallyPrime. Either TallyPrime could not be reached, in which case it is tried again by itself after each successful sync (up to 6 times), or it was never sent (sample entries, or `TALLY_WRITE=off`). The top bar shows **N to send to TallyPrime**; click it to send them all (ledgers and stock items first).
-
-**Bank statements.** *Banking To Tally* reads an uploaded statement (.xls, .xlsx or .csv, up to 10 MB) into its transactions and posts them line by line.
-
-- **Reading:** the header row is found by its words (Date, Narration, Withdrawal, Deposit, Balance, or one Amount column with Dr/Cr), so no bank has to be chosen. Dates are read day first, the order of a statement that lists the newest line first is turned around, wrapped narrations are joined, and the running balance is checked: if it only adds up with withdrawals and deposits swapped, they are swapped back and you are told. A file with no transactions table is refused with the reason.
-- **Suggesting a ledger for every line**, never applying it: a payee you posted before is remembered; an invoice or bill number in the narration names the customer or supplier and what it settles; the words of a customer, supplier or other ledger name in the narration (UPI, NEFT, RTGS and IMPS jargon is ignored, `&` and `AND` are the same, a name cut short by the bank still matches, an ambiguous name gets no guess); bank charges, interest and cash deposits or withdrawals; and, weakest, an amount that is exactly one open bill. Each suggestion says why, and you accept it per line or with *Use N suggestions*. Suggestions come from TallyPrime's ledgers and open bills as of the last sync.
-- **Reviewing:** choose the bank ledger (the account's name or last four digits are matched against TallyPrime's bank ledgers), choose or change a ledger per line, untick a line to skip it, or tick *Post lines without a ledger to Suspense* (a ledger called `Suspense`, created if needed; `TALLY_SUSPENSE_LEDGER`). A line that is in an earlier statement (the same file again, or an overlapping period) is skipped and says where it is. A line with the same date and amount as a voucher already in TallyPrime is flagged *Looks like Receipt 12 already in TallyPrime*, with a button to skip those.
-- **Posting:** *Approve & post* sends each ticked line as a **Receipt** (money in), a **Payment** (money out) or a **Contra** (the other ledger is Cash or a bank account), numbered `DB-BR-0001`, `DB-BP-0001`, `DB-BC-0001`. A customer or supplier line settles the invoices or bills it names ("Agst Ref") and puts the rest on account. A line TallyPrime refuses is marked with its reason and the others still go; fix it and post again. If TallyPrime cannot be reached the run stops, the statement shows under **Approved**, and the lines are sent by themselves once it answers. A line posted once is never posted twice, and what you confirmed is remembered for the next statement.
-- Deleting a statement removes it and its transactions from the dashboard only; vouchers already posted stay in TallyPrime.
 
 **Rules worth knowing**
 
@@ -431,7 +418,7 @@ npm run verify-tally -- --company "Name of the open test company"
 
 It uses the same code the dashboard writes with, against the TallyPrime in `TALLY_URL`. It creates a few records named `ZZ Verify ...` and one voucher of every kind the dashboard sends, reads each back from TallyPrime, changes it, cancels it and deletes the records again, and prints PASS or FAIL for each step with TallyPrime's own message. It refuses to run unless `--company` names the open company exactly, and it leaves the Sales, Purchase, Sales Returns and Purchase Returns ledgers in place if it had to create them. `--date YYYY-MM-DD` sets the voucher date (it must be inside the company's books) and `--keep` leaves the test records for you to look at. TallyPrime writes what it rejected to `Tally.imp` in its folder.
 
-Pieces that follow TallyPrime's documentation but are untested against a real one, and are exactly what the self-check settles: cancelling a voucher, deleting a master, the stock vouchers (orders, notes, stock journal; the company needs order processing and delivery / receipt notes switched on in TallyPrime's features), bank allocations on receipts, the GST rate on stock items, and the credit-period tag used for a customer's payment term (the email and mobile tags are documented; the self-check prints whether the credit period reads back). Reading bank statements was tested on files made to look like HDFC, ICICI and SBI exports (.xls, .xlsx and .csv), not on real ones: check the first upload from each bank before posting it.
+Pieces that follow TallyPrime's documentation but are untested against a real one, and are exactly what the self-check settles: cancelling a voucher, deleting a master, the stock vouchers (orders, notes, stock journal; the company needs order processing and delivery / receipt notes switched on in TallyPrime's features), bank allocations on receipts, the GST rate on stock items, and the credit-period tag used for a customer's payment term (the email and mobile tags are documented; the self-check prints whether the credit period reads back).
 
 ## Tally data sources
 
@@ -472,15 +459,11 @@ Tally signs debit balances as negative. The parser accepts dates as `1-Apr-25`, 
 | `GET /api/purchases` | Purchase bills (open and paid, each with its payment numbers), the open ones by supplier, totals, the payables timeline, month-end receivables vs payables, and suppliers that are also customers (`setOff`) |
 | `GET /api/payments` | Payment vouchers of the last 12 months with the bills each settled |
 | `GET /api/debit-notes` | Debit notes of the last 12 months with balance, status (`open` / `closed`) and reference |
-| `GET /api/entries?kind=` | Entries made on the Create Entries screens, newest first (`kind`: invoice, sales-order, ledger, purchase-bills, bank-statements, purchase-order, debit-note, credit-note, delivery-note, receipt-note, stock-item, contra, stock-journal, receipts, journals) |
+| `GET /api/entries?kind=` | Entries made on the Create Entries screens, newest first (`kind`: invoice, sales-order, ledger, purchase-bills, purchase-order, debit-note, credit-note, delivery-note, receipt-note, stock-item, contra, stock-journal, receipts, journals) |
 | `POST /api/entries` | Save an entry `{ kind, party, date, amount, number?, narration?, channel?, details? }` and send it to TallyPrime (201). The answer is the entry with its `status` (`posted`, `error` with `tallyError`, or `not_synced`), its voucher `number` and `tallyId`. `details` holds the fields of that kind, such as a journal's `dr` and `cr` ledgers. 400 with the reason when a field is missing or wrong |
 | `PUT /api/entries/:id` | Change an entry (only the fields sent) and send the change: alters it in TallyPrime when it is there. A purchase bill's `status` can be set to `review` or `approved` (approving sends it); no other status can be set from here |
 | `DELETE /api/entries/:id` | Delete an entry, and from TallyPrime first when it is there (502 with `canForce` if TallyPrime refuses). `?force=1` removes only the dashboard's copy |
 | `POST /api/entries/:id/send` | Send an entry to TallyPrime again, for example after fixing what it refused |
-| `POST /api/bank-statements?name=` | Upload a statement: the raw file as the body (`application/octet-stream`, up to 10 MB). It is read into transactions and saved as a statement entry (201), or refused with the reason (422). Lines that are already in an earlier statement start out skipped |
-| `GET /api/bank-statements/:id` | A statement with its lines, the ledger suggested for each (`suggestion`: `ledger`, `confidence`, `reason`, `invoices`), whether each looks already entered in TallyPrime (`hint`), the ledgers and bank ledgers to choose from |
-| `PUT /api/bank-statements/:id` | Save choices: `{ bank?, suspense?, lines: [{ id, ledger?, invoices?, skip? }] }`. A posted line cannot be changed |
-| `POST /api/bank-statements/:id/post` | Save the choices, approve the statement and send its lines to TallyPrime: `{ statement, view }`. 400 when the bank ledger is missing, nothing is left to post, or a line has no ledger and Suspense is not on |
 | `POST /api/entries/send-pending` | Send everything not in TallyPrime yet (optionally `{ kind }`), ledgers and stock items first: `{ tried, sent, failed, waiting, firstError }` |
 | `GET /api/entries/options` | What the forms suggest: customers (with their Tally group), suppliers, every ledger in TallyPrime, the open invoices of each customer, stock items and groups, and `tallyWrite` (whether sending is on) |
 | `POST /api/customers/update` | Change a customer's CRM stage or account manager: `{ party, stage?, manager? }` |
@@ -518,12 +501,10 @@ server/       index.js (routes, SSE), config.js
   services/   sync.js (polling, snapshot, events), metrics.js (dashboard maths), insights.js (dashboard sections below the priorities),
               views.js (Collection Center, Invoices, Receipts and Ledgers data),
               entries.js (Create Entries: what each kind may hold, checking what the browser sends, the lists the forms suggest),
-              outbox.js (sends entries to TallyPrime, records the outcome, retries after a sync, deletes there too; posts a statement line by line),
-              bankStatement.js (reads .xls / .xlsx / .csv statements into transactions), bankMatch.js (suggests a ledger per line), bankStatements.js (upload, review data, saving choices, posting),
+              outbox.js (sends entries to TallyPrime, records the outcome, retries after a sync, deletes there too),
               whatsapp.js (WhatsApp Cloud API: send a message, verify and apply delivery receipts),
               autoReminders.js (the automatic payment reminders: dates, scheduler, sending)
-  store/      db.js (follow-ups, communication log, contacts, CRM stages, settings, snapshots), pg.js (Postgres connection and tables),
-              bank.js (the transactions of bank statements and the payee rules; the sample statements' transactions)
+  store/      db.js (follow-ups, communication log, contacts, CRM stages, settings, snapshots), pg.js (Postgres connection and tables)
 scripts/      verify-tally.js (`npm run verify-tally`: checks every kind of write against a test company in TallyPrime), dev-db.js (development Postgres for `npm run dev`), run-all.js (database + dashboard in one process, for the installed app), setup.js (the installer's wizard)
 installer/    build.mjs (`npm run installer`), SetupStub.cs (the Setup.exe, shared with the connector's), Install.bat, win/ (start, stop, open, uninstall scripts and the client's readme),
               build-connector.mjs (`npm run connector-installer`), connector-win/ (the same for the Tally Connector)
@@ -534,7 +515,7 @@ client/src/   App.jsx, auth.jsx (sign-in), lib.js (API, formatting, live data, r
               pagination, date range, popover), TopBar.jsx, SendModals.jsx + CollectionModals.jsx (Send on WhatsApp/SMS, add task, history,
               contacts and reminder settings, tax invoice viewer), Ticks.jsx (delivered / read ticks and notification)
   pages/      Dashboard, CollectionCenter, Invoices, Receipts, Ledgers, Entries (the 14 Create Entries pages), Purchases, Banking, StockItems, Clients, Placeholder
-  entries/    config.js (the fields of each entry form); components/EntryForm.jsx is the dialog; components/StatementReview.jsx reviews a bank statement; entries.css
+  entries/    config.js (the fields of each entry form); components/EntryForm.jsx is the dialog; entries.css
 ```
 
 ## Production next steps

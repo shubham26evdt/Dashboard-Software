@@ -34,8 +34,6 @@ import {
 import { KINDS, cleanEntry, entryOptions, invoiceOptions, newEntry } from './services/entries.js';
 import { outboxEvents, outboxStatus, previewNumber, removeEntryEverywhere, sendCustomerNow, sendEntryNow, sendPending } from './services/outbox.js';
 import { listGodowns, listGroups, listLedgers, listSalesVoucherTypes } from './tally/post.js';
-import { importStatement, postStatement, saveChoices, statementView } from './services/bankStatements.js';
-import { lineCounts } from './store/bank.js';
 import { previewSchedule, runAutoReminders, startAutoReminders, stopAutoReminders } from './services/autoReminders.js';
 import { applyEarlyStatuses, handleStatuses, parseStatuses, sendText, verifySignature, verifyToken, whatsappInfo } from './services/whatsapp.js';
 
@@ -367,8 +365,7 @@ app.get('/api/entries/options', route(async (_req, res) => {
 app.get('/api/entries', (req, res) => {
   const kind = req.query.kind === undefined ? undefined : String(req.query.kind);
   if (kind !== undefined && !KINDS[kind]) return res.status(400).json({ error: `Unknown entry type "${kind}"` });
-  // A bank statement also says how many transactions were read from it and how many are posted.
-  res.json({ entries: listEntries(kind).map((e) => (e.kind === 'bank-statements' ? { ...e, lines: lineCounts(e.id) } : e)) });
+  res.json({ entries: listEntries(kind) });
 });
 
 /** Saves the entry and sends it to TallyPrime; the answer says whether it is posted, refused or waiting. */
@@ -416,51 +413,6 @@ app.delete('/api/entries/:id', route(async (req, res) => {
   if (!result.removed) return res.status(502).json({ error: `TallyPrime did not remove it: ${result.error}`, canForce: true });
   broadcast('dashboard', fullStatus());
   res.json({ ok: true });
-}));
-
-// ------------------------------------------------------------ bank statements
-
-/** The statement entry with this id, or an answer that it is not one. */
-function statementOr404(req, res) {
-  const entry = getEntry(req.params.id);
-  if (!entry || entry.kind !== 'bank-statements') {
-    res.status(404).json({ error: 'Statement not found' });
-    return null;
-  }
-  return entry;
-}
-
-/** Upload a statement file (the raw bytes as the body, `?name=` its file name): it is read into transactions. */
-app.post('/api/bank-statements', express.raw({ type: () => true, limit: '12mb' }), route(async (req, res) => {
-  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'The file is empty' });
-  const name = String(req.query.name ?? '').replace(/[\\/]/g, '').trim().slice(0, 120) || 'statement';
-  const entry = await importStatement(req.body, name);
-  broadcast('dashboard', fullStatus());
-  res.status(201).json(entry);
-}));
-
-/** A statement with its lines, the ledger suggested for each, and the lists to choose from. */
-app.get('/api/bank-statements/:id', route(async (req, res) => {
-  const entry = statementOr404(req, res);
-  if (entry) res.json(await statementView(entry));
-}));
-
-/** Save the choices made so far: `{ bank?, suspense?, lines: [{ id, ledger?, invoices?, skip? }] }`. */
-app.put('/api/bank-statements/:id', route(async (req, res) => {
-  const entry = statementOr404(req, res);
-  if (!entry) return;
-  await saveChoices(entry, req.body);
-  broadcast('dashboard', fullStatus());
-  res.json(await statementView(getEntry(entry.id)));
-}));
-
-/** Save the choices, approve the statement and send its lines to TallyPrime as Receipt, Payment and Contra vouchers. */
-app.post('/api/bank-statements/:id/post', route(async (req, res) => {
-  const entry = statementOr404(req, res);
-  if (!entry) return;
-  const statement = await postStatement(entry, req.body);
-  broadcast('dashboard', fullStatus());
-  res.json({ statement, view: await statementView(getEntry(entry.id)) });
 }));
 
 app.get('/api/followups', (_req, res) => {
