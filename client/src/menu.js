@@ -2,7 +2,6 @@ import {
   ArrowDownToLine,
   ArrowLeftRight,
   ArrowRightLeft,
-  Banknote,
   Book,
   Box,
   CircleCheck,
@@ -10,7 +9,6 @@ import {
   CreditCard,
   FilePen,
   FileText,
-  Landmark,
   LayoutGrid,
   NotebookText,
   ReceiptText,
@@ -70,23 +68,7 @@ export const MENU = [
       { id: 'purchases/debit-notes', label: 'Debit Notes', icon: StickyNote },
     ],
   },
-  {
-    id: 'banking',
-    label: 'Banking To Tally',
-    icon: Landmark,
-    accent: 'teal',
-  },
   { id: 'stock', label: 'Stock Items', icon: Box },
-  {
-    id: 'pdcs',
-    label: 'PDCs',
-    icon: Banknote,
-    accent: 'green',
-    children: [
-      { id: 'pdcs/received', label: 'Received', blurb: 'Post-dated cheques received from customers, with their dates and amounts, so none is forgotten.' },
-      { id: 'pdcs/issued', label: 'Issued', blurb: 'Post-dated cheques given to suppliers, and when each one will be presented.' },
-    ],
-  },
 ];
 
 /** The menu entry (and its parent) for a route path such as "sales/orders". */
