@@ -42,9 +42,11 @@ function readCookie(req) {
   return '';
 }
 
+/** `maxAgeSeconds` null = a browser-session cookie: the browser forgets it when it is closed, so the next visit asks for the sign-in. */
 function setCookie(req, res, value, maxAgeSeconds) {
   const secure = req.secure || req.get('x-forwarded-proto') === 'https';
-  res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure ? '; Secure' : ''}`);
+  const age = maxAgeSeconds === null ? '' : `; Max-Age=${maxAgeSeconds}`;
+  res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax${age}${secure ? '; Secure' : ''}`);
 }
 
 /** A change asked for by a page on another site is refused, even though the browser would send the cookie. */
@@ -165,7 +167,7 @@ export async function mountSignIn(app) {
     attempts.delete(who);
     const token = await accounts.createSession(account.id);
     await accounts.noteLogin(account);
-    setCookie(req, res, token, accounts.SESSION_MS / 1000);
+    setCookie(req, res, token, null);
     res.json(me(accounts.sessionFor(token), req));
   }));
 

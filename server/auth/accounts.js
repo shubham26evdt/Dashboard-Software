@@ -10,7 +10,8 @@ import { InvalidInput } from '../store/db.js';
 import { query } from '../store/pg.js';
 import { hashPassword, randomCode, verifyPassword } from './passwords.js';
 
-export const SESSION_MS = 7 * 86_400_000;
+/** A sign-in ends when the browser is closed (see setCookie) and, if the browser stays open, after this long. */
+export const SESSION_MS = 12 * 3_600_000;
 const MIN_PASSWORD = 8;
 /** Where the administrator's first password is left, until it is changed. */
 export const PASSWORD_FILE = path.join(config.dataDir, 'admin-login.txt');
@@ -273,7 +274,8 @@ async function ensureAdmin() {
 
 export async function loadAccounts() {
   for (const row of (await query('SELECT * FROM accounts')).rows) accounts.set(row.id, fromRow(row));
-  await query('DELETE FROM sessions WHERE expires_at < now()');
+  // Also ends sign-ins made when they lasted longer than SESSION_MS (a week), so a shorter limit applies to everyone at once.
+  await query('DELETE FROM sessions WHERE expires_at < now() OR expires_at > $1', [new Date(Date.now() + SESSION_MS + 60_000).toISOString()]);
   for (const r of (await query('SELECT * FROM sessions')).rows) {
     sessions.set(r.token_hash, { hash: r.token_hash, accountId: r.account_id, expiresAt: r.expires_at });
   }
