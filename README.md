@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and sign in (see [Sign-in and clients](#sign-in-and-clients)): the first start creates the username `admin` and leaves its password in `data/admin-login.txt`. `npm run dev` starts a development Postgres (see [Database](#database-postgres)), the mock TallyPrime, the WhatsApp simulator (see [WhatsApp](#whatsapp-and-delivery-ticks)), the API (with `node --watch`) and Vite together. The demo books show:
+Open http://localhost:5173 and sign in (see [Sign-in and users](#sign-in-and-users)): the first start creates the username `admin` and leaves its password in `data/admin-login.txt`. `npm run dev` starts a development Postgres (see [Database](#database-postgres)), the mock TallyPrime, the WhatsApp simulator (see [WhatsApp](#whatsapp-and-delivery-ticks)), the API (with `node --watch`) and Vite together. The demo books show:
 
 | Figure | Value |
 | --- | --- |
@@ -267,30 +267,42 @@ For IT staff, Setup can run without questions: set `TD_NONINTERACTIVE=1` and `TD
 
 The starting password stays in `app\.env` as `ADMIN_START_PASSWORD` and is only used until the first change. If a client forgets their own password afterwards, set `ADMIN_PASSWORD` in `app\.env` and restart.
 
-## Sign-in and clients
+## Sign-in and users
 
-The dashboard asks for a sign-in. There is one **administrator**, and one account for each **client** whose TallyPrime connects through the [Tally Connector](#tally-connector-when-the-dashboard-cannot-reach-the-tally-pc).
+The dashboard asks for a sign-in. There is one **administrator**, the **users** they add (see [Users and permissions](#users-and-permissions)) and optionally a **super admin** above them.
 
-**How long a sign-in lasts.** Every time the page loads (a refresh, a new tab, a pasted link, reopening the browser) the dashboard asks for the sign-in again, because loading the page ends the previous one (`auth.jsx`). The only reload that keeps it is the one the dashboard makes itself when the administrator opens a client. As a backstop, the browser forgets the sign-in when it is closed and the server ends it after 12 hours (`SESSION_MS` in `server/auth/accounts.js`). Opening a second tab signs the first one out, since they share one sign-in.
+**How long a sign-in lasts.** Every time the page loads (a refresh, a new tab, a pasted link, reopening the browser) the dashboard asks for the sign-in again, because loading the page ends the previous one (`auth.jsx`). As a backstop, the browser forgets the sign-in when it is closed and the server ends it after 12 hours (`SESSION_MS` in `server/auth/accounts.js`). Opening a second tab signs the first one out, since they share one sign-in.
 
 **Administrator.** The first start creates the username `admin` with a random password and writes both to `<data folder>/admin-login.txt`. You choose your own password at the first sign-in, and the file is deleted. If the password is forgotten, set `ADMIN_PASSWORD` in `.env` and restart.
 
-**Clients** (sidebar → *Clients*):
+Passwords cross the network with every sign-in. Outside your own network, put the dashboard behind **HTTPS** (a reverse proxy that sends `X-Forwarded-Proto`) or a VPN.
 
-1. **Add client:** business name, username and a password. Their sign-in is **off** until you switch it on, so accounts can be prepared now and handed out later. They choose their own password at the first sign-in.
-2. **Connector setup:** shows the dashboard address and the client's **own connection key**. Type both into Tally Connector on their PC. Their data syncs whether or not their sign-in is on.
-3. **Open** shows their dashboard in your browser tab, with a *Client: …* label in the top bar. What you enter there goes into their books. Other tabs are not affected.
+`AUTH=off` removes the sign-in, and the users with it.
 
-**Separation.** Each client runs as a separate copy of the dashboard, with its own process and its own database in `<data folder>/clients/<id>/` (back these up too). The copy listens only on the dashboard's own computer and answers only requests the main dashboard passes on after checking the sign-in. *Remove client* ends their sign-in and connector key and keeps their data folder. A client's log is `dashboard.log` in that folder.
+### Users and permissions
 
-**Before you have many clients, or give them access over the internet**
+| Level | Who | What they can do |
+| --- | --- | --- |
+| Super admin | whoever supplies the dashboard | Runs the product, not the business: connection status, app version, how many users the administrator may add, and a new password for an administrator who is locked out. Sees the books only during support access |
+| Administrator | the business | Everything in their dashboard, and adds, edits, switches off and deletes users |
+| User | their staff | What their access type allows |
 
-- Each client copy used about 260-290 MB of memory in testing. Plan the server's memory accordingly.
-- Each client uses three local ports from `CLIENT_PORT_BASE` (4600, then 4603, 4606 …).
-- Passwords and connection keys cross the network with every sign-in and sync. Outside your own network, put the dashboard behind **HTTPS** (a reverse proxy that sends `X-Forwarded-Proto`) or a VPN.
-- A client's copy does not send through the WhatsApp Business API (Send opens WhatsApp Web), so nothing goes out from your number on their behalf.
+**Super admin.** There is none until a password for one is configured, and no default password exists. Either set `SUPER_ADMIN_PASSWORD` in `.env` and restart, or build the installer with `npm run installer -- --super-password "..."` (only a hash goes into the setup). The username is `superadmin` unless `SUPER_ADMIN_USERNAME` (or `--super-user`) says otherwise. Without a super admin the administrator may add any number of users.
 
-`AUTH=off` removes the sign-in, and the client accounts with it.
+**Support access.** By default the super admin sees none of the business's figures, customers or staff. The administrator can switch on **Allow support access** (under *Users*): for 24 hours the super admin can then look at everything, read-only. It can be switched off at any time. When the super admin resets the administrator's password, the administrator is told at their next sign-in. Tell the business that the support account exists.
+
+**Users** (the people icon in the top bar, or account menu → *Users & permissions*):
+
+- **Invite User:** email, name, access type and a starting password. No email is sent: the screen shows the details to pass on, and the user chooses their own password at the first sign-in (*Pending* until then).
+- **Access types:** *Admin Rights* (everything), *Accountant Access*, *Purchase Manager*, *Sales Manager*, *Warehouse Access*. The **Users Permission** tab sets YES or NO for each feature and type; the Sales, Inventory and Purchase switches set a whole area at once. The starting values are in `server/shared/permissions.js`.
+- **All Debtor Access** off means users of that type see only the customers in the Tally groups (or your own *Groups*) assigned to them under **Assign Users to Tally Group**. Totals that mix in other customers are left out for them.
+- **Devices / Logout** shows who is signed in and signs them out. **Buy Slots** shows the slots in use; only the super admin changes the number (there is no payment in the dashboard).
+
+The server applies all of this: a screen or button a user may not use is hidden, and the request behind it is refused.
+
+**What the super admin is not.** In a local installation the computer belongs to the client, who could read or change the files on it. The super admin is a support sign-in, not a lock, and you can only use it at that computer or through remote desktop.
+
+**Staff on other computers** open `http://<address of the computer running the dashboard>:4000` on the same network. If it does not open, allow the program through Windows Firewall on that computer.
 
 ## Tally Connector (when the dashboard cannot reach the Tally PC)
 
@@ -330,7 +342,7 @@ Settings are in `%LOCALAPPDATA%\TallyConnector\data\config.json` (it holds the k
 Limits to know about:
 
 - **Use HTTPS when the dashboard is not on your own network.** The key is what protects this link, and over plain `http://` on the internet the key, the passwords and your books can be read in transit. Put the dashboard behind an HTTPS address, or a VPN.
-- **One connector per key.** Two connectors with the same key would take each other's requests. For several Tally PCs, add each as a [client](#sign-in-and-clients): every client has its own key.
+- **One connector per key.** Two connectors with the same key would take each other's requests.
 - The setup is **not code-signed**: Windows SmartScreen shows "Windows protected your PC" (*More info → Run anyway*).
 - Only tried against the built-in mock Tally. The company list and ledger count in the window are plain TDL collections; check them against the client's real TallyPrime, and run `npm run verify-tally` against a test company first (that script calls TallyPrime directly, so run it on the Tally PC with `TALLY_VIA` unset).
 - The window needs Microsoft Edge or Chrome (Windows 10 and 11 have Edge); without one it opens in the default browser instead.
@@ -343,9 +355,8 @@ Set these as environment variables or in `.env`:
 | --- | --- | --- |
 | `TALLY_VIA` | `direct` | `connector` = reach TallyPrime through the [Tally Connector](#tally-connector-when-the-dashboard-cannot-reach-the-tally-pc) on the Tally PC instead of calling `TALLY_URL` |
 | `CONNECTOR_KEY` | *(made on first start)* | The key the connector must present. Empty = one is made and saved in `<data>/connector-key.txt` |
-| `AUTH` | `on` | `off` removes the sign-in and the client accounts |
+| `AUTH` | `on` | `off` removes the sign-in and the users |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | `admin`, *(random, in `<data>/admin-login.txt`)* | The administrator sign-in. A set `ADMIN_PASSWORD` is applied on every start |
-| `CLIENT_PORT_BASE` | `4600` | Each client's own dashboard takes three local ports from here up |
 | `LISTEN_HOST` | *(all addresses)* | `127.0.0.1` accepts connections from this computer only |
 | `TALLY_URL` | `http://localhost:9000` | TallyPrime HTTP endpoint |
 | `TALLY_COMPANY` | *(empty)* | Company to read and write (`SVCURRENTCOMPANY`); empty = Tally's active company |
@@ -445,7 +456,6 @@ Tally signs debit balances as negative. The parser accepts dates as `1-Apr-25`, 
 | --- | --- |
 | `GET /api/health` | Liveness check and whether Tally is connected |
 | `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/password` | Sign-in. Everything else below needs the session cookie, except health, the WhatsApp webhook and the connector's routes |
-| `GET/POST /api/admin/clients`, `PATCH/DELETE /api/admin/clients/:id`, `POST /api/admin/clients/:id/new-key` | Client accounts (administrator only). The administrator reads a client's dashboard by sending `X-Workspace: <client id>` with any other request |
 | `GET /api/status` | Connection status: `connected`, `company`, `lastSyncAt`, `lastError`, `durationMs`, `outbox`: `{ enabled, waiting, failed }`, the entries not in TallyPrime yet and the ones it refused, and `connector`: `{ enabled, online, lastSeenAt, version, host, tallyReachable, reverseSync }` (with `TALLY_VIA=connector`) |
 | `GET /api/agent/hello`, `GET /api/agent/poll`, `POST /api/agent/jobs/:id/result`, `POST /api/agent/sync` | Used by the Tally Connector only; every call needs `Authorization: Bearer <connection key>` (401 otherwise, 404 when `TALLY_VIA` is not `connector`). `poll` is a long poll that hands over the requests for TallyPrime, `result` returns TallyPrime's answer, `sync` is the connector's "Sync Now" |
 | `POST /api/sync` | Sync with Tally now (502 if Tally fails) |
@@ -494,8 +504,7 @@ mock-tally/   server.js (HTTP + XML protocol), data.js (seeded demo books), impo
 mock-whatsapp/ server.js (simulated WhatsApp Business API that sends signed delivery receipts)
               (mock-tally also has demo helpers: POST /__mock/invoice books a new invoice, /__mock/receipt a payment, /__mock/reset restores the books)
 server/       index.js (routes, SSE), config.js
-  auth/       http.js (sign-in in front of the API, client admin routes), accounts.js (accounts and sessions), passwords.js
-  clients/    instances.js (one dashboard per client: starts them, passes requests on to them)
+  auth/       http.js (sign-in in front of the API), accounts.js (accounts and sessions), passwords.js
   agent/      bridge.js (the link to the Tally Connector: connection key, request queue, long poll)
   tally/      requests.js (XML envelopes), client.js (HTTP + parsing, imports), parse.js, post.js (entries, bank lines and customer details -> vouchers and masters, and sending them)
   services/   sync.js (polling, snapshot, events), metrics.js (dashboard maths), insights.js (dashboard sections below the priorities),
@@ -514,7 +523,7 @@ client/src/   App.jsx, auth.jsx (sign-in), lib.js (API, formatting, live data, r
   components/ Sidebar, PromoCarousel, ui.jsx (WhatsApp/SMS icons, sortable headers,
               pagination, date range, popover), TopBar.jsx, SendModals.jsx + CollectionModals.jsx (Send on WhatsApp/SMS, add task, history,
               contacts and reminder settings, tax invoice viewer), Ticks.jsx (delivered / read ticks and notification)
-  pages/      Dashboard, CollectionCenter, Invoices, Receipts, Ledgers, Entries (the 14 Create Entries pages), Purchases, Banking, StockItems, Clients, Placeholder
+  pages/      Dashboard, CollectionCenter, Invoices, Receipts, Ledgers, Entries (the 14 Create Entries pages), Purchases, StockItems, Placeholder
   entries/    config.js (the fields of each entry form); components/EntryForm.jsx is the dialog; entries.css
 ```
 

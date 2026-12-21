@@ -17,6 +17,7 @@ import { invoiceMessage, pdfName, SendModalHost } from '../components/SendModals
 import { downloadXlsx, printPdf } from '../exportFiles.js';
 import { InvoiceEntriesTable, useEntryList } from './Entries.jsx';
 import Fab from '../components/Fab.jsx';
+import { useAuth } from '../auth.jsx';
 import '../sales.css';
 
 const STATUSES = [
@@ -34,6 +35,7 @@ export default function Invoices({ params, initialTab = 'invoices' }) {
   const [toast, showToast] = useToast();
   const ticksFor = useWhatsAppTicks();
   const created = useEntryList('invoice', showToast);
+  const { can } = useAuth();
   const [tab, setTab] = useState(initialTab);
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [invoiceDate, setInvoiceDate] = useState({ from: '', to: '' });
@@ -193,7 +195,7 @@ export default function Invoices({ params, initialTab = 'invoices' }) {
           </button>
         </div>
         <div className="sl-actions">
-          {tab === 'created' && (
+          {tab === 'created' && can('create.invoice') && (
             <button type="button" className="sl-btn-navy" onClick={() => created.create()}>
               Create Invoice
             </button>

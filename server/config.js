@@ -107,15 +107,14 @@ export const config = {
   syncIntervalMs: positive(process.env.SYNC_INTERVAL_MS, 15_000),
   tallyTimeoutMs: positive(process.env.TALLY_TIMEOUT_MS, 20_000),
   port: positive(process.env.PORT, 4000),
-  /** Network address to listen on. Unset = all of them. A client's dashboard is only reachable from this PC. */
+  /** Network address to listen on. Unset = all of them. */
   listenHost: (process.env.LISTEN_HOST || '').trim() || undefined,
   /**
-   * Sign-in. The administrator signs in to this dashboard and creates a login for each client, whose Tally PC
-   * connects through the Tally Connector with that client's own key. AUTH=off removes the login (and with it the
-   * client accounts).
+   * Sign-in. The administrator signs in to this dashboard and can add users of their own.
+   * AUTH=off removes the login.
    */
   auth: {
-    enabled: (process.env.AUTH || 'on').trim().toLowerCase() !== 'off' && !process.env.HUB_SECRET,
+    enabled: (process.env.AUTH || 'on').trim().toLowerCase() !== 'off',
     adminUsername: (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase(),
     /** When set, this is the administrator's password (also the way back in if it was forgotten). */
     adminPassword: process.env.ADMIN_PASSWORD || '',
@@ -124,13 +123,14 @@ export const config = {
      * at the first sign-in: unlike ADMIN_PASSWORD it is never applied again afterwards.
      */
     adminStartPassword: process.env.ADMIN_START_PASSWORD || '',
+    /**
+     * The super admin: whoever supplies the dashboard. There is one only when a password for it is given, either
+     * plainly (applied at every start) or as the hash the installer puts in (applied when it changes).
+     */
+    superUsername: (process.env.SUPER_ADMIN_USERNAME || 'superadmin').trim().toLowerCase(),
+    superPassword: process.env.SUPER_ADMIN_PASSWORD || '',
+    superPasswordHash: (process.env.SUPER_ADMIN_PASSWORD_HASH || '').trim(),
   },
-  clients: {
-    /** Each client's own dashboard takes three ports from here up (web, database, one-copy lock). */
-    portBase: positive(process.env.CLIENT_PORT_BASE, 4600),
-  },
-  /** Set only in a client's own dashboard: it answers only requests the main dashboard passes on with this. */
-  hubSecret: process.env.HUB_SECRET || '',
   /**
    * Postgres for the app's own data. Unset = the built-in development database
    * that `npm run dev` starts (scripts/dev-db.js). Set it to use a real server.

@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config } from './config.js';
 import { connectorInfo, mountConnectorRoutes } from './agent/bridge.js';
-import { mountClientGuard, mountNoSignIn, mountSignIn } from './auth/http.js';
-import { stopAllClients } from './clients/instances.js';
-import { buildDashboard } from './services/metrics.js';
+import { mountNoSignIn, mountSignIn } from './auth/http.js';
+import { accessFor, accessGuard, scopeEntries, scopeSnapshot } from './auth/access.js';
+import { mountAccessRoutes } from './auth/access-routes.js';
+import { collectionsFor, dashboardFor, purchasesFor, reportsFor, stockFor } from './services/restrict.js';
 import { fetchInvoiceDetail, getSnapshot, getStatus, startSyncLoop, stopSyncLoop, syncEvents, syncNow } from './services/sync.js';
 import { buildCollections, buildDebitNotes, buildInvoices, buildLedgers, buildPayments, buildPurchases, buildReceipts, buildReports, buildStock } from './services/views.js';
 import {
@@ -43,20 +44,19 @@ dns.setDefaultResultOrder('ipv4first');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'client', 'dist');
 
+const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+
 /** The sync status plus how many entries wait to be sent to (or were refused by) TallyPrime. */
-const fullStatus = () => ({ ...getStatus(), outbox: outboxStatus(), connector: connectorInfo() });
+const fullStatus = () => ({ ...getStatus(), outbox: outboxStatus(), connector: connectorInfo(), version: VERSION });
 
 /** Lets a route be async: a rejected promise goes to the error handler instead of crashing. */
 const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 const app = express();
 app.disable('x-powered-by');
-// Sign-in comes before everything under /api (see auth/http.js): a client's request is passed to that client's
-// own dashboard unread. A client's own dashboard answers only the main one.
-let clients = null;
-if (config.hubSecret) mountClientGuard(app);
-else if (!config.auth.enabled) mountNoSignIn(app);
-else clients = await mountSignIn(app);
+// Sign-in comes before everything under /api (see auth/http.js).
+if (!config.auth.enabled) mountNoSignIn(app);
+else await mountSignIn(app);
 // The webhook's signature is computed over the exact bytes WhatsApp sent, so keep them.
 app.use(
   express.json({
@@ -66,6 +66,14 @@ app.use(
     },
   }),
 );
+
+// What a user added by the admin may not see or do is refused here, before any route (see auth/access.js).
+app.use('/api', accessGuard({ getSnapshot, getEntry: (id) => getEntry(id) }));
+mountAccessRoutes(app, { getSnapshot });
+
+/** The latest books as this request may see them. */
+const booksFor = (req) => scopeSnapshot(getSnapshot(), req.access);
+const waiting = (res) => res.status(503).json({ error: 'Waiting for the first sync with TallyPrime', status: fullStatus() });
 
 // ---------------------------------------------------------------- SSE hub
 
@@ -105,54 +113,50 @@ app.post('/api/sync', async (_req, res) => {
   res.status(result.ok ? 200 : 502).json({ ...result, status: fullStatus() });
 });
 
-app.get('/api/dashboard', (_req, res) => {
-  const snapshot = getSnapshot();
-  if (!snapshot) {
-    return res.status(503).json({ error: 'Waiting for the first sync with TallyPrime', status: fullStatus() });
-  }
-  res.json({ ...buildDashboard(snapshot), status: fullStatus() });
+app.get('/api/dashboard', (req, res) => {
+  const snapshot = booksFor(req);
+  if (!snapshot) return waiting(res);
+  res.json({ ...dashboardFor(snapshot, req.access), status: fullStatus() });
 });
 
-app.get('/api/receivables', (_req, res) => {
-  const snapshot = getSnapshot();
-  if (!snapshot) {
-    return res.status(503).json({ error: 'Waiting for the first sync with TallyPrime', status: fullStatus() });
-  }
+app.get('/api/receivables', (req, res) => {
+  const snapshot = booksFor(req);
+  if (!snapshot) return waiting(res);
   const bills = [...snapshot.receivables].sort((a, b) => b.overdueDays - a.overdueDays || b.amount - a.amount);
   const total = bills.reduce((s, b) => s + b.amount, 0);
   const overdue = bills.filter((b) => b.overdueDays > 0).reduce((s, b) => s + b.amount, 0);
   res.json({ company: snapshot.company, fetchedAt: snapshot.fetchedAt, total, overdue, count: bills.length, bills });
 });
 
-/** Runs `build(snapshot)` or answers 503 until the first sync. */
-function fromSnapshot(build) {
-  return (_req, res) => {
-    const snapshot = getSnapshot();
-    if (!snapshot) return res.status(503).json({ error: 'Waiting for the first sync with TallyPrime', status: fullStatus() });
-    res.json(build(snapshot));
+/** Runs `build(snapshot)`, then `trim(answer, access)`, or answers 503 until the first sync. */
+function fromSnapshot(build, trim = (data) => data) {
+  return (req, res) => {
+    const snapshot = booksFor(req);
+    if (!snapshot) return waiting(res);
+    res.json(trim(build(snapshot), req.access));
   };
 }
 
-app.get('/api/collections', fromSnapshot(buildCollections));
+app.get('/api/collections', fromSnapshot(buildCollections, collectionsFor));
 app.get('/api/invoices', fromSnapshot(buildInvoices));
 app.get('/api/ledgers', fromSnapshot(buildLedgers));
 app.get('/api/receipts', fromSnapshot(buildReceipts));
-app.get('/api/reports', fromSnapshot(buildReports));
+app.get('/api/reports', fromSnapshot(buildReports, reportsFor));
 /** Stock items; `?from=YYYY-MM-DD&to=YYYY-MM-DD` limits the sales figures to that period. */
 app.get('/api/stock', (req, res) => {
-  const snapshot = getSnapshot();
-  if (!snapshot) return res.status(503).json({ error: 'Waiting for the first sync with TallyPrime', status: fullStatus() });
+  const snapshot = booksFor(req);
+  if (!snapshot) return waiting(res);
   const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : undefined);
-  res.json(buildStock(snapshot, { from: day(req.query.from), to: day(req.query.to) }));
+  res.json(stockFor(buildStock(snapshot, { from: day(req.query.from), to: day(req.query.to) }), req.access));
 });
-app.get('/api/purchases', fromSnapshot(buildPurchases));
+app.get('/api/purchases', fromSnapshot(buildPurchases, purchasesFor));
 app.get('/api/payments', fromSnapshot(buildPayments));
 app.get('/api/debit-notes', fromSnapshot(buildDebitNotes));
 
 /** One invoice as a printable tax invoice: stock lines and taxes come from Tally on demand. */
 app.get('/api/invoices/detail', async (req, res) => {
-  const snapshot = getSnapshot();
-  if (!snapshot) return res.status(503).json({ error: 'Waiting for the first sync with TallyPrime', status: fullStatus() });
+  const snapshot = booksFor(req);
+  if (!snapshot) return waiting(res);
   const number = String(req.query.number ?? '');
   const invoice = buildInvoices(snapshot).invoices.find((i) => i.number === number);
   if (!invoice) return res.status(404).json({ error: `Invoice ${number} was not found` });
@@ -176,9 +180,9 @@ app.get('/api/customers/history', (req, res) => {
 });
 
 /** Customers with no saved email or no phone/WhatsApp number (the top bar's "Missing contact details"). */
-app.get('/api/customers/missing-contacts', (_req, res) => {
-  const snapshot = getSnapshot();
-  if (!snapshot) return res.status(503).json({ error: 'Waiting for the first sync with TallyPrime', status: fullStatus() });
+app.get('/api/customers/missing-contacts', (req, res) => {
+  const snapshot = booksFor(req);
+  if (!snapshot) return waiting(res);
   const customers = [];
   for (const party of [...new Set(snapshot.receivables.map((b) => b.party))].sort((a, b) => a.localeCompare(b))) {
     const { contacts } = customerProfile(party);
@@ -236,9 +240,9 @@ app.put('/api/company-profile', route(async (req, res) => {
   res.json(profile);
 }));
 
-app.get('/api/reminders', (_req, res) => {
-  const reminders = listReminders();
-  res.json({ thisMonth: remindersThisMonth().length, total: reminders.length, reminders });
+app.get('/api/reminders', (req, res) => {
+  const reminders = listReminders().filter((r) => req.access.allows(r.party));
+  res.json({ thisMonth: remindersThisMonth().filter((r) => req.access.allows(r.party)).length, total: reminders.length, reminders });
 });
 
 /**
@@ -284,11 +288,13 @@ app.post('/api/reminders/bulk', route(async (req, res) => {
 app.get('/api/whatsapp', (_req, res) => res.json(whatsappInfo()));
 
 /** Ticks for the rows: newest message sent through the API per document (kind + party + bill ref). */
-app.get('/api/whatsapp/latest', (_req, res) => res.json({ messages: latestTrackedWhatsApp() }));
+app.get('/api/whatsapp/latest', (req, res) => res.json({ messages: latestTrackedWhatsApp().filter((m) => req.access.allows(m.party)) }));
 
 /** Tells open dashboards that a message moved on: the log refreshes and a notification appears. */
 function announceDelivery(entry) {
-  broadcast('whatsapp', { id: entry.id, party: entry.party, kind: entry.kind, status: entry.deliveryStatus, error: entry.deliveryError });
+  const data = { id: entry.id, party: entry.party, kind: entry.kind, status: entry.deliveryStatus, error: entry.deliveryError };
+  // A user who sees only some customers is not told about the others.
+  for (const res of sseClients) if (accessFor(res.team, getSnapshot()).allows(entry.party)) sendEvent(res, 'whatsapp', data);
 }
 
 /** WhatsApp calls this once with a challenge when the webhook is registered in Meta's dashboard. */
@@ -338,7 +344,7 @@ app.post('/api/auto-reminders/run', route(async (req, res) => {
 /** What the entry forms suggest: customers, suppliers, open invoices per customer, stock items, every ledger. */
 const tallyNumbers = (snapshot) => (snapshot?.vouchers ?? []).some((v) => v.type === 'Sales' && /^\d+$/.test(v.number));
 
-app.get('/api/entries/options', route(async (_req, res) => {
+app.get('/api/entries/options', route(async (req, res) => {
   const ledgers = await listLedgers().catch(() => null); // all of Tally's ledgers, if it can be reached
   // The rest is only asked for when that worked, so an unreachable TallyPrime is waited for once, not four times.
   const [groups, godowns, voucherTypes] = ledgers
@@ -346,14 +352,16 @@ app.get('/api/entries/options', route(async (_req, res) => {
     : [[], [], []];
   const w = config.tallyWrite;
   const taxLedgers = { cgst: w.cgstLedger, sgst: w.sgstLedger, igst: w.igstLedger };
+  const books = booksFor(req);
+  const mine = ledgers?.filter((l) => req.access.allows(l.name)) ?? [];
   res.json({
-    ...entryOptions(getSnapshot(), { ledgers: ledgers?.map((l) => l.name) }),
+    ...entryOptions(books, { ledgers: ledgers ? mine.map((l) => l.name) : undefined }),
     ...invoiceOptions({
-      ledgers: ledgers ?? [],
+      ledgers: mine,
       groups,
       godowns,
       voucherTypes,
-      invoices: listEntries('invoice'),
+      invoices: scopeEntries(listEntries('invoice'), req.access),
       defaults: { salesLedger: w.salesLedger, godown: w.godown, taxLedgers },
     }),
     // Where TallyPrime numbers sales itself (1, 2, 3...) the number is only known once it has the voucher.
@@ -365,7 +373,7 @@ app.get('/api/entries/options', route(async (_req, res) => {
 app.get('/api/entries', (req, res) => {
   const kind = req.query.kind === undefined ? undefined : String(req.query.kind);
   if (kind !== undefined && !KINDS[kind]) return res.status(400).json({ error: `Unknown entry type "${kind}"` });
-  res.json({ entries: listEntries(kind) });
+  res.json({ entries: scopeEntries(listEntries(kind), req.access) });
 });
 
 /** Saves the entry and sends it to TallyPrime; the answer says whether it is posted, refused or waiting. */
@@ -415,8 +423,9 @@ app.delete('/api/entries/:id', route(async (req, res) => {
   res.json({ ok: true });
 }));
 
-app.get('/api/followups', (_req, res) => {
-  res.json({ pending: pendingFollowUps().length, followUps: listFollowUps() });
+app.get('/api/followups', (req, res) => {
+  const mine = (f) => req.access.allows(f.party);
+  res.json({ pending: pendingFollowUps().filter(mine).length, followUps: listFollowUps().filter(mine) });
 });
 
 app.post('/api/followups', route(async (req, res) => {
@@ -441,6 +450,7 @@ app.get('/api/events', (req, res) => {
   });
   res.write('retry: 5000\n\n');
   sendEvent(res, 'status', fullStatus());
+  res.team = req.team;
   sseClients.add(res);
 
   const keepAlive = setInterval(() => res.write(': keep-alive\n\n'), 25_000);
@@ -479,7 +489,6 @@ const server = app.listen(config.port, config.listenHost, () => {
   }
   startSyncLoop();
   startAutoReminders({ onSent: () => broadcast('dashboard', fullStatus()) });
-  clients?.startClients();
 });
 
 server.on('error', (err) => {
@@ -492,7 +501,6 @@ server.on('error', (err) => {
 
 /** Things to finish before the process exits. The installed app adds "close the database" here. */
 export const beforeExit = [];
-if (clients) beforeExit.push(stopAllClients); // each client's dashboard closes its own database
 
 async function shutdown() {
   stopSyncLoop();

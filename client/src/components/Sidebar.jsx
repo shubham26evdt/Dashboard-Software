@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, RefreshCw, Search, Users } from 'lucide-react';
+import { ChevronRight, RefreshCw, Search } from 'lucide-react';
 import { MENU } from '../menu.js';
 import { navigate, timeAgo, triggerSync, useNow } from '../lib.js';
 import { useAuth } from '../auth.jsx';
+import { routeKeys } from '../../../server/shared/permissions.js';
 
 const isCollapsed = () => window.matchMedia('(max-width: 1000px)').matches;
-const CLIENTS_ITEM = { id: 'admin/clients', label: 'Clients', icon: Users };
 
 export default function Sidebar({ route, status, onStatus }) {
   const [query, setQuery] = useState('');
@@ -20,8 +20,15 @@ export default function Sidebar({ route, status, onStatus }) {
     if (parent) setOpen((o) => (o[parent.id] ? o : { ...o, [parent.id]: true }));
   }, [route]);
 
-  const { user } = useAuth();
-  const menu = useMemo(() => (user?.role === 'admin' ? [...MENU, CLIENTS_ITEM] : MENU), [user?.role]);
+  const { can, access } = useAuth();
+  // Only what this person may open; a group with nothing left in it goes too.
+  const menu = useMemo(() => {
+    const open = (id) => routeKeys(id)?.some(can) ?? true;
+    const allowed = MENU.map((item) => (item.children ? { ...item, children: item.children.filter((c) => open(c.id)) } : item)).filter(
+      (item) => (item.children ? item.children.length > 0 : open(item.id)),
+    );
+    return access.type === 'provider' ? allowed.filter((item) => item.id === 'dashboard').map((item) => ({ ...item, label: 'Overview' })) : allowed;
+  }, [access]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = query.trim().toLowerCase();
   const items = useMemo(() => {
     if (!q) return menu;
@@ -117,6 +124,7 @@ export default function Sidebar({ route, status, onStatus }) {
 
 function TallyStatusCard({ status, onStatus }) {
   const now = useNow(1000);
+  const { can } = useAuth();
   const [busy, setBusy] = useState(false);
   const connected = Boolean(status?.connected);
 
@@ -144,9 +152,11 @@ function TallyStatusCard({ status, onStatus }) {
         <span className="status-company">{status?.company || (connected ? '—' : 'Not connected')}</span>
         <span className="status-meta">{meta}</span>
       </div>
-      <button type="button" className="status-refresh" onClick={refresh} disabled={busy} aria-label="Sync with TallyPrime now">
-        <RefreshCw size={13} className={busy || status?.syncing ? 'spin' : ''} />
-      </button>
+      {can('sync.manual') && (
+        <button type="button" className="status-refresh" onClick={refresh} disabled={busy} aria-label="Sync with TallyPrime now">
+          <RefreshCw size={13} className={busy || status?.syncing ? 'spin' : ''} />
+        </button>
+      )}
     </div>
   );
 }

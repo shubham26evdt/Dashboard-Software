@@ -5,6 +5,7 @@ import { DateRange, SelectBox, SortTh, Toast } from '../components/ui.jsx';
 import { downloadXlsx } from '../exportFiles.js';
 import Fab from '../components/Fab.jsx';
 import { useEntryList } from './Entries.jsx';
+import { useAuth } from '../auth.jsx';
 import '../sales.css';
 import '../stock.css';
 
@@ -93,6 +94,8 @@ function MultiFilter({ label, options, value, onChange }) {
 export default function StockItems({ params }) {
   const [toast, notify] = useToast();
   const list = useEntryList('stock-item', notify);
+  const { can } = useAuth();
+  const costs = can('stock.cost'); // values and cost prices
   const [range, setRange] = useState({ from: '', to: '' });
   const { data, error, reload } = useLiveData(() => getStock(range));
   const [query, setQuery] = useState(params.get('q') ?? '');
@@ -179,9 +182,11 @@ export default function StockItems({ params }) {
         </label>
         <DateRange from={range.from} to={range.to} onChange={setRange} label="Sales period" />
         <div className="stk-actions">
-          <button type="button" className="stk-add" onClick={() => list.create()}>
-            <Plus size={19} strokeWidth={2.6} /> Add Stock Item
-          </button>
+          {can('create.stock-item') && (
+            <button type="button" className="stk-add" onClick={() => list.create()}>
+              <Plus size={19} strokeWidth={2.6} /> Add Stock Item
+            </button>
+          )}
           <button type="button" className="sl-btn-light export-excel" onClick={exportExcel} disabled={!rows.length}>
             Export Excel
           </button>
@@ -218,9 +223,9 @@ export default function StockItems({ params }) {
                   <SortTh label="QTY SOLD" sortKey="qtySold" sort={sort} onSort={setSort} />
                   <SortTh label="QTY IN STOCK" sortKey="qty" sort={sort} onSort={setSort} />
                   <SortTh label="SALES BY VALUE" sortKey="salesValue" sort={sort} onSort={setSort} />
-                  <SortTh label="INVENTORY VALUE" sortKey="value" sort={sort} onSort={setSort} />
+                  {costs && <SortTh label="INVENTORY VALUE" sortKey="value" sort={sort} onSort={setSort} />}
                   <SortTh label="AVG SALES PRICE" sortKey="avgSalesPrice" sort={sort} onSort={setSort} />
-                  <SortTh label="AVG COST PRICE" sortKey="avgCostPrice" sort={sort} onSort={setSort} />
+                  {costs && <SortTh label="AVG COST PRICE" sortKey="avgCostPrice" sort={sort} onSort={setSort} />}
                   <SortTh label="LAST SALE DATE" sortKey="lastSaleDate" sort={sort} onSort={setSort} />
                 </tr>
               </thead>
@@ -248,15 +253,15 @@ export default function StockItems({ params }) {
                     <td>{dash(withUnit(r.qtySold, r.unit))}</td>
                     <td className={r.qty < 0 ? 'neg' : undefined}>{withUnit(r.qty, r.unit)}</td>
                     <td>{dash(wholeText(r.salesValue))}</td>
-                    <td className={r.value < 0 ? 'neg' : undefined}>{wholeText(r.value)}</td>
+                    {costs && <td className={r.value < 0 ? 'neg' : undefined}>{wholeText(r.value)}</td>}
                     <td>{dash(perUnit(r.avgSalesPrice, r.unit))}</td>
-                    <td>{perUnit(r.avgCostPrice, r.unit)}</td>
+                    {costs && <td>{perUnit(r.avgCostPrice, r.unit)}</td>}
                     <td>{r.lastSaleDate ?? (salesAvailable ? '' : '—')}</td>
                   </tr>
                 ))}
                 {!rows.length && (
                   <tr>
-                    <td colSpan={8} className="empty">
+                    <td colSpan={costs ? 8 : 6} className="empty">
                       No stock items match these filters.
                     </td>
                   </tr>

@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hashPassword } from '../server/auth/passwords.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'installer', 'out');
@@ -60,19 +61,38 @@ fs.writeFileSync(
 // Optional: a setup that already carries the sign-in to hand to this client, so nothing has to be typed:
 //   npm run installer -- --admin-user acme --admin-password Welcome-2026
 // They must replace the password at their first sign-in. The password is inside the setup file: keep it private.
+//
+// Optional: your own super admin sign-in on the client's dashboard (you then set how many users they may add):
+//   npm run installer -- --super-password "a long password of yours" [--super-user yourname]
+// Only a hash of it goes into the setup file. Give it every time you build, or that setup has no super admin.
 const flag = (name) => {
   const at = process.argv.indexOf(`--${name}`);
   return at >= 0 ? process.argv[at + 1] : undefined;
 };
 const adminUser = flag('admin-user');
 const adminPassword = flag('admin-password');
+const preset = {};
 if (adminUser || adminPassword) {
   if (!adminUser || !adminPassword) throw new Error('Give both --admin-user and --admin-password (or neither).');
   if (!/^[a-z0-9][a-z0-9._@-]{2,59}$/.test(adminUser.toLowerCase())) throw new Error('--admin-user: 3 to 60 characters, letters, numbers, dot, dash, underscore or @.');
   if (adminPassword.length < 8 || adminPassword.length > 200 || /['"`]/.test(adminPassword)) throw new Error('--admin-password: at least 8 characters, without quote marks.');
-  fs.writeFileSync(path.join(APP, 'preset.json'), JSON.stringify({ adminUsername: adminUser.toLowerCase(), adminPassword }, null, 2));
+  Object.assign(preset, { adminUsername: adminUser.toLowerCase(), adminPassword });
   console.log(`  This setup carries the sign-in: username ${adminUser.toLowerCase()}`);
 }
+const superPassword = flag('super-password');
+const superUser = (flag('super-user') ?? 'superadmin').toLowerCase();
+if (superPassword) {
+  if (!/^[a-z0-9][a-z0-9._@-]{2,59}$/.test(superUser)) throw new Error('--super-user: 3 to 60 characters, letters, numbers, dot, dash, underscore or @.');
+  if (superUser === (preset.adminUsername ?? 'admin')) throw new Error('--super-user must differ from the admin\'s username.');
+  if (superPassword.length < 12 || superPassword.length > 200) throw new Error('--super-password: at least 12 characters.');
+  Object.assign(preset, { superUsername: superUser, superPasswordHash: await hashPassword(superPassword) });
+  console.log(`  This setup carries your super admin sign-in: username ${superUser}`);
+} else if (flag('super-user')) {
+  throw new Error('--super-user needs --super-password.');
+} else {
+  console.log('  No super admin in this setup (give --super-password to add yours).');
+}
+if (Object.keys(preset).length) fs.writeFileSync(path.join(APP, 'preset.json'), JSON.stringify(preset, null, 2));
 
 step('Installing the app\'s libraries');
 run('npm', ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline'], { cwd: APP });

@@ -7,10 +7,21 @@ Opening it
   It also starts by itself when this computer starts.
 
 Signing in
-  Setup shows the first username and password, and keeps them in the file
-  data\admin-login.txt until you choose your own password at the first sign-in.
+  Setup shows the first username and password. You choose your own password at
+  the first sign-in, and the first one stops working.
   Forgotten it? Add the line  ADMIN_PASSWORD=your-new-password  to  app\.env ,
   save, double-click  restart.cmd , sign in, then remove the line again.
+
+Adding your staff
+  Sign in as the admin and click the people icon at the top right.
+  - "Invite User": give their email, name, what they may do and a first password.
+    No email is sent. Pass the details to them yourself.
+  - "Users Permission" decides what each kind of user can see and do.
+  - "Assign Users to Tally Group" decides whose customers a user sees, when
+    "All Debtor Access" is off for their kind of user.
+  On another computer in your office they open  http://THIS-COMPUTER'S-IP:4000
+  (type  ipconfig  in Command Prompt to see the IP, the "IPv4 Address"). If it
+  does not open, allow the program through Windows Firewall on this computer.
 
 It only works while
   - Tally is open with your company loaded, and

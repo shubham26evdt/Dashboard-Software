@@ -7,6 +7,7 @@
 //   TD_NO_SHORTCUTS=1 (no Desktop/Startup shortcuts)  TD_NO_BROWSER=1  TD_NO_START=1
 //   TD_ADMIN_USERNAME  TD_ADMIN_PASSWORD   a different starting sign-in than the default in DEFAULT_SIGN_IN below (a setup
 //                                           built with `npm run installer -- --admin-user X --admin-password Y` has them inside)
+// A setup built with `--super-password` also carries the super admin's sign-in (as a password hash, never the password).
 
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -114,11 +115,28 @@ async function waitForDashboard(port) {
   return false;
 }
 
+/** Puts the supplier's own sign-in into .env: on a new installation and on an update that keeps the settings. */
+function writeSuperAdmin({ superUsername, superPasswordHash }) {
+  const lines = fs.readFileSync(ENV_FILE, 'utf8').split(/\r?\n/).filter((l) => !/^\s*SUPER_ADMIN_(USERNAME|PASSWORD_HASH)\s*=/.test(l) && l !== SUPER_NOTE);
+  while (lines.at(-1) === '') lines.pop();
+  lines.push('', SUPER_NOTE, `SUPER_ADMIN_USERNAME=${superUsername}`, `SUPER_ADMIN_PASSWORD_HASH=${quote(superPasswordHash)}`, '');
+  fs.writeFileSync(ENV_FILE, lines.join('\r\n'));
+}
+const SUPER_NOTE = '# The super admin (support) sign-in of whoever supplied this dashboard. Only a hash of the password is kept.';
+
 // ------------------------------------------------------------------ steps
 
 say();
 say('  Setup will ask a few short questions. Press Enter to accept the answer in [brackets].');
 say();
+
+// What the setup was built with, if anything: a different first sign-in, and the super admin.
+let preset = {};
+try {
+  preset = JSON.parse(fs.readFileSync(PRESET_FILE, 'utf8'));
+} catch {
+  /* no preset */
+}
 
 let settings;
 let startedWith = null; // the sign-in this run set up, to show at the end
@@ -168,12 +186,6 @@ if (fs.existsSync(ENV_FILE) && interactive && (await yes('Settings from the earl
   const managers = await ask('Names separated by commas, or Enter to skip', env.TD_MANAGERS ?? '');
 
   // The first sign-in: the default above, unless another was given in advance (environment or a file inside the setup).
-  let preset = {};
-  try {
-    preset = JSON.parse(fs.readFileSync(PRESET_FILE, 'utf8'));
-  } catch {
-    /* no preset */
-  }
   const adminUser = (env.TD_ADMIN_USERNAME || preset.adminUsername || DEFAULT_SIGN_IN.username).trim().toLowerCase();
   const adminPass = env.TD_ADMIN_PASSWORD || preset.adminPassword || DEFAULT_SIGN_IN.password;
   const signInIssue = signInProblem(adminUser, adminPass);
@@ -218,6 +230,7 @@ if (fs.existsSync(ENV_FILE) && interactive && (await yes('Settings from the earl
   settings = readEnv();
 }
 
+if (preset.superPasswordHash) writeSuperAdmin(preset);
 fs.rmSync(PRESET_FILE, { force: true }); // it held the starting password; the settings now carry it
 fs.mkdirSync(path.join(HOME, 'logs'), { recursive: true });
 fs.mkdirSync(path.join(HOME, 'data'), { recursive: true });

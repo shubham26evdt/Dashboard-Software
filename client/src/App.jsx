@@ -7,13 +7,24 @@ import Reports from './pages/Reports.jsx';
 import Invoices from './pages/Invoices.jsx';
 import Receipts from './pages/Receipts.jsx';
 import Ledgers from './pages/Ledgers.jsx';
-import Clients from './pages/Clients.jsx';
+import Team from './pages/Team.jsx';
+import ProviderHome from './pages/ProviderHome.jsx';
+import ResetNotice from './components/ResetNotice.jsx';
+import { routeKeys } from '../../server/shared/permissions.js';
 import { useAuth } from './auth.jsx';
 import StockItems from './pages/StockItems.jsx';
 import { CardEntries, EntryLedgers, EntryReceipts, PurchaseBillsInbox, SalesOrders } from './pages/Entries.jsx';
 import { DebitNotes, Payables, PaymentsMade, PurchaseBills } from './pages/Purchases.jsx';
 import { DeliveryNotifier } from './components/Ticks.jsx';
 import { useHashRoute, useTallyStatus } from './lib.js';
+
+function NoAccess() {
+  return (
+    <div className="page">
+      <div className="loading-card">You do not have access to this screen. Ask your admin if you need it.</div>
+    </div>
+  );
+}
 
 /** Create Entries pages that are a header and a table card: route -> entry kind. */
 const CARD_ENTRY_PATHS = {
@@ -31,10 +42,15 @@ const CARD_ENTRY_PATHS = {
 export default function App() {
   const { path, params } = useHashRoute();
   const [status, setStatus] = useTallyStatus();
-  const { user } = useAuth();
+  const { user, can, access } = useAuth();
+  const provider = access.type === 'provider'; // the super admin, without support access
+  const keys = routeKeys(path);
 
   let page;
-  if (path === 'dashboard') page = <Dashboard status={status} />;
+  if (provider) page = <ProviderHome status={status} />;
+  else if (keys && !keys.some(can)) page = <NoAccess />;
+  else if (path === 'team') page = user?.canManageUsers ? <Team /> : <NoAccess />;
+  else if (path === 'dashboard') page = <Dashboard status={status} />;
   else if (path === 'collection') page = <CollectionCenter params={params} />;
   else if (path === 'reports') page = <Reports status={status} />;
   else if (path === 'sales/invoices') page = <Invoices params={params} />;
@@ -51,7 +67,6 @@ export default function App() {
   else if (path === 'entries/purchase-bills') page = <PurchaseBillsInbox />;
   else if (path === 'entries/receipts') page = <EntryReceipts />;
   else if (CARD_ENTRY_PATHS[path]) page = <CardEntries kind={CARD_ENTRY_PATHS[path]} />;
-  else if (path === 'admin/clients' && user?.role === 'admin') page = <Clients />;
   else page = <Placeholder path={path} />;
 
   return (
@@ -60,6 +75,8 @@ export default function App() {
       <div className="content">
         <TopBar status={status} onStatus={setStatus} />
         <main className="main" key={`${path}?${params.get('q') ?? ''}`}>
+          {access.type === 'support' && <p className="support-note">Support access: you are looking at this business’s books. Nothing can be changed.</p>}
+          <ResetNotice />
           {page}
         </main>
       </div>

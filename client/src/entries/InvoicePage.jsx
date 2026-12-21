@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Loader2, Pencil, Settings, Trash2, X } from 'lucide-react';
 import { amountInWords, computeInvoice } from '../../../server/shared/invoice.js';
-import { confirmDeleteEntry, createEntry, formatMoney2, getCompanyProfile, getEntryOptions, saveCompanyProfile, updateEntry, workspaceId } from '../lib.js';
+import { confirmDeleteEntry, createEntry, formatMoney2, getCompanyProfile, getEntryOptions, saveCompanyProfile, updateEntry } from '../lib.js';
 import SearchSelect from '../components/SearchSelect.jsx';
 import { BusinessDetails } from './InvoiceFields.jsx';
 import { openInvoiceWindow, showInvoice } from './invoicePrint.js';
@@ -18,18 +18,16 @@ import './invoice.css';
 const LIST = { stock: 'lines', service: 'services', other: 'others' };
 const DRAFT_NAME = { stock: 'stock item', service: 'service', other: 'other ledger' };
 
-// Kept apart for each client the administrator looks at: a remembered ledger must not travel to other books.
-const scoped = (key) => (workspaceId() ? `${key}@${workspaceId()}` : key);
 const remember = (key, value) => {
   try {
-    localStorage.setItem(scoped(key), value);
+    localStorage.setItem(key, value);
   } catch {
     // A browser with storage switched off only loses the convenience.
   }
 };
 const recall = (key) => {
   try {
-    return localStorage.getItem(scoped(key)) ?? '';
+    return localStorage.getItem(key) ?? '';
   } catch {
     return '';
   }

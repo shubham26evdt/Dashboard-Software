@@ -35,22 +35,25 @@ export default function Dashboard({ status }) {
       {live && !live.connected && <OfflineBanner status={live} />}
       <PromoCarousel />
 
-      <section className="overview" aria-label="Overview">
-        <NetWorkingCard net={data.netWorking} />
+      <section className={`overview${data.netWorking ? '' : ' no-net'}`} aria-label="Overview">
+        {data.netWorking && <NetWorkingCard net={data.netWorking} />}
         {data.kpis.map((kpi) => (
           <KpiCard key={kpi.key} kpi={kpi} />
         ))}
-        <div className="panel highlights">
-          <h3>Today's highlights</h3>
-          <ul>
-            {data.highlights.map((h) => (
-              <li key={h.text}>
-                <span className={`bullet tone-${h.tone}`} />
-                {h.text}
-              </li>
-            ))}
-          </ul>
-        </div>
+        {data.highlights.length > 0 && (
+          <div className="panel highlights">
+            <h3>Today's highlights</h3>
+            <ul>
+              {data.highlights.map((h) => (
+                <li key={h.text}>
+                  <span className={`bullet tone-${h.tone}`} />
+                  {h.text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {data.netWorking && (
         <div className="panel alerts">
           <h3>
             <TriangleAlert size={16} strokeWidth={2.4} /> Important alerts
@@ -68,19 +71,22 @@ export default function Dashboard({ status }) {
             <p className="muted">Nothing needs your attention right now.</p>
           )}
         </div>
+        )}
       </section>
 
-      <section className="priorities" aria-label="Today's priorities">
-        <div className="section-head">
-          <h2>Today's priorities</h2>
-          <span className="soft-pill">{data.priorities.length} action items</span>
-        </div>
-        <div className="priority-grid">
-          {data.priorities.map((p) => (
-            <PriorityCard key={p.key} item={p} />
-          ))}
-        </div>
-      </section>
+      {data.priorities.length > 0 && (
+        <section className="priorities" aria-label="Today's priorities">
+          <div className="section-head">
+            <h2>Today's priorities</h2>
+            <span className="soft-pill">{data.priorities.length} action items</span>
+          </div>
+          <div className="priority-grid">
+            {data.priorities.map((p) => (
+              <PriorityCard key={p.key} item={p} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {data.insights && <DashboardInsights data={data.insights} />}
 

@@ -2,27 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 // ------------------------------------------------------------------- API
 
-// The administrator can look at a client's dashboard. Which one is remembered per browser tab and sent with
-// every request, so what a tab shows and what it writes to are always the same client.
-const WORKSPACE_KEY = 'td-workspace';
-export const workspaceId = () => sessionStorage.getItem(WORKSPACE_KEY) || '';
-export function setWorkspaceId(id) {
-  if (id) sessionStorage.setItem(WORKSPACE_KEY, id);
-  else sessionStorage.removeItem(WORKSPACE_KEY);
-}
-const workspaceHeader = () => (workspaceId() ? { 'X-Workspace': workspaceId() } : {});
-
-/** Fired when the server says this browser is no longer signed in, or the client being shown is gone. */
+/** Fired when the server says this browser is no longer signed in. */
 export const SIGNED_OUT_EVENT = 'td:signed-out';
 function noticeSignedOut(data) {
-  if (data?.noSuchClient) setWorkspaceId('');
-  if (data?.signedOut || data?.noSuchClient) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+  if (data?.signedOut) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: { ...workspaceHeader(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => null);
@@ -318,7 +307,7 @@ let source = null;
 
 function ensureEventSource() {
   if (source || typeof EventSource === 'undefined') return;
-  source = new EventSource(workspaceId() ? `/api/events?workspace=${encodeURIComponent(workspaceId())}` : '/api/events');
+  source = new EventSource('/api/events');
   for (const type of ['dashboard', 'status', 'whatsapp']) {
     source.addEventListener(type, (event) => {
       let data = null;

@@ -12,10 +12,11 @@ export default function DashboardInsights({ data }) {
   const months = data.monthly.map((m) => ({ ...m, title: monthTitle(m) }));
   return (
     <>
-      <CashflowIntelligence data={data.intelligence} />
-      <ReceivablesCenter data={data.receivables} months={months} />
-      <PayablesCenter data={data.payables} months={months} />
-      <CashflowAnalytics data={data.analytics} months={months} />
+      {/* a part that is missing is one this person may not see */}
+      {data.intelligence && <CashflowIntelligence data={data.intelligence} />}
+      {data.receivables && <ReceivablesCenter data={data.receivables} months={months} />}
+      {data.payables && <PayablesCenter data={data.payables} months={months} />}
+      {data.analytics && <CashflowAnalytics data={data.analytics} months={months} />}
     </>
   );
 }
@@ -83,9 +84,11 @@ function StatCard({ label, value, valueTone = '', sub, info }) {
 function CashflowIntelligence({ data }) {
   const mom = (n) => <Delta up={n >= 0} tone={n > 0 ? 'green' : n < 0 ? 'red' : 'green'}>{pct2(n)} MoM</Delta>;
   const cards = [
-    { key: 'rec', icon: Download, tone: 'green', label: 'Receivables', value: formatRupees(data.receivables.value), foot: mom(data.receivables.momPct) },
-    { key: 'pay', icon: CreditCard, tone: 'blue', label: 'Payables', value: formatRupees(data.payables.value), foot: <Delta up={data.payables.momPct >= 0} tone="blue">{pct2(data.payables.momPct)} MoM</Delta> },
-    data.inventory
+    data.receivables && { key: 'rec', icon: Download, tone: 'green', label: 'Receivables', value: formatRupees(data.receivables.value), foot: mom(data.receivables.momPct) },
+    data.payables && { key: 'pay', icon: CreditCard, tone: 'blue', label: 'Payables', value: formatRupees(data.payables.value), foot: <Delta up={data.payables.momPct >= 0} tone="blue">{pct2(data.payables.momPct)} MoM</Delta> },
+    data.inventory === undefined
+      ? null
+      : data.inventory
       ? {
           key: 'inv',
           icon: Package,
@@ -96,24 +99,24 @@ function CashflowIntelligence({ data }) {
           foot: data.inventory.review ? <Delta up={false} tone="red">Review</Delta> : <Delta up tone="green">Healthy</Delta>,
         }
       : { key: 'inv', icon: Package, tone: 'blue', label: 'Inventory', value: '—', foot: <span className="ix-delta muted">Not available from Tally</span> },
-    {
+    data.cash && {
       key: 'cash',
       icon: Landmark,
       tone: 'green',
       label: 'Cash & Bank',
-      value: formatRupees(data.cash.value),
-      foot: data.cash.healthy ? <Delta up tone="green">Healthy</Delta> : <Delta up={false} tone="red">Low</Delta>,
+      value: formatRupees(data.cash?.value),
+      foot: data.cash?.healthy ? <Delta up tone="green">Healthy</Delta> : <Delta up={false} tone="red">Low</Delta>,
     },
-    {
+    data.net && {
       key: 'net',
       icon: TrendingUp,
       tone: 'green',
       label: 'Net Position',
-      value: data.net.label,
-      valueTone: data.net.value >= 0 ? 'green' : 'red',
-      foot: data.net.value >= 0 ? <Delta up tone="green">Healthy</Delta> : <Delta up={false} tone="red">Negative</Delta>,
+      value: data.net?.label,
+      valueTone: data.net?.value >= 0 ? 'green' : 'red',
+      foot: data.net?.value >= 0 ? <Delta up tone="green">Healthy</Delta> : <Delta up={false} tone="red">Negative</Delta>,
     },
-  ];
+  ].filter(Boolean);
   return (
     <section className="ix-section" aria-label="Cashflow intelligence">
       <SectionHead title="Cashflow intelligence" />
@@ -147,14 +150,15 @@ function ReceivablesCenter({ data, months }) {
   const [daysRange, setDaysRange] = useState(12);
   const [trendRange, setTrendRange] = useState(12);
   const [basis, setBasis] = useState(15);
-  const buckets = data.ageing[basis];
+  const buckets = data.ageing?.[basis];
+  const showDays = data.collectionDays !== undefined;
 
   return (
     <section className="ix-section" aria-label="Receivables command center">
       <SectionHead title="Receivables command center" pill={`${formatINR(data.total)} outstanding`} />
       <div className="ix-grid three">
         <StatCard label="Total Receivable" value={formatINR(data.total)} sub={`${data.overduePct.toFixed(2)}% overdue`} />
-        <StatCard label="Avg Collection Days" value={`${data.collectionDays} Days`} valueTone="indigo" sub="Receivable turnover this month" />
+        {showDays && <StatCard label="Avg Collection Days" value={`${data.collectionDays} Days`} valueTone="indigo" sub="Receivable turnover this month" />}
         <StatCard
           label="Oldest Overdue"
           value={data.oldest ? `${data.oldest.days} Days` : '—'}
@@ -191,6 +195,7 @@ function ReceivablesCenter({ data, months }) {
           />
         </div>
 
+        {buckets && (
         <div className="ix-card">
           <div className="ix-card-head">
             <h3>Ageing Summary</h3>
@@ -220,9 +225,11 @@ function ReceivablesCenter({ data, months }) {
               : 'Nothing is overdue right now.'}
           </p>
         </div>
+        )}
       </div>
 
       <div className="ix-grid trio">
+        {showDays && (
         <div className="ix-card ix-chart-card">
           <div className="ix-card-head">
             <h3>Average Collection Days</h3>
@@ -246,7 +253,9 @@ function ReceivablesCenter({ data, months }) {
             </div>
           </div>
         </div>
+        )}
 
+        {data.trend !== false && (
         <div className="ix-card ix-chart-card">
           <div className="ix-card-head">
             <h3>Sales and Collection Trend</h3>
@@ -271,17 +280,23 @@ function ReceivablesCenter({ data, months }) {
             caption="Sales and collections per month"
           />
           <div className="ix-foot-stats">
-            <div>
-              <span>Sales this month</span>
-              <strong>{formatRupees(data.salesThisMonth)}</strong>
-            </div>
-            <div>
-              <span>Recovery this month</span>
-              <strong>{formatRupees(data.collectionsThisMonth)}</strong>
-            </div>
+            {data.salesThisMonth !== undefined && (
+              <div>
+                <span>Sales this month</span>
+                <strong>{formatRupees(data.salesThisMonth)}</strong>
+              </div>
+            )}
+            {data.collectionsThisMonth !== undefined && (
+              <div>
+                <span>Recovery this month</span>
+                <strong>{formatRupees(data.collectionsThisMonth)}</strong>
+              </div>
+            )}
           </div>
         </div>
+        )}
 
+        {data.topCustomers && (
         <div className="ix-card">
           <div className="ix-card-head">
             <h3>Top Customers</h3>
@@ -298,8 +313,10 @@ function ReceivablesCenter({ data, months }) {
             {!data.topCustomers.length && <li className="muted">No customers yet.</li>}
           </ul>
         </div>
+        )}
       </div>
 
+      {data.insight && (
       <div className="ix-insight">
         <div>
           <h3>Collection Insight</h3>
@@ -309,6 +326,7 @@ function ReceivablesCenter({ data, months }) {
           Draft follow-ups
         </button>
       </div>
+      )}
     </section>
   );
 }
@@ -342,6 +360,7 @@ function PayablesCenter({ data, months }) {
       </div>
 
       <div className="ix-grid wide-left">
+        {data.trend !== false && (
         <div className="ix-card ix-chart-card">
           <div className="ix-card-head">
             <h3>Purchase And Payment Trend</h3>
@@ -367,6 +386,7 @@ function PayablesCenter({ data, months }) {
             caption="Purchases and payments per month"
           />
         </div>
+        )}
 
         <div className="ix-card">
           <div className="ix-card-head">

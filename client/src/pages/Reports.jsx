@@ -3,9 +3,8 @@ import { Search } from 'lucide-react';
 import Fab from '../components/Fab.jsx';
 import { formatRupees, getReports, navigate, useLiveData } from '../lib.js';
 import { REPORT_CATEGORIES, REPORTS } from '../reports.js';
+import { useAuth } from '../auth.jsx';
 import '../reports.css';
-
-const countFor = (category) => REPORTS.filter((r) => r.category === category).length;
 
 function statText(stat, summary) {
   if (!stat?.key || !summary) return '—';
@@ -16,6 +15,9 @@ function statText(stat, summary) {
 
 export default function Reports({ status }) {
   const { data, error } = useLiveData(getReports);
+  const { can } = useAuth();
+  const mine = REPORTS.filter((r) => can(`report.${r.id}`));
+  const countFor = (category) => mine.filter((r) => r.category === category).length;
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
 
@@ -27,12 +29,12 @@ export default function Reports({ status }) {
       REPORT_CATEGORIES.filter((c) => category === 'all' || category === c.id)
         .map((c) => ({
           ...c,
-          reports: REPORTS.filter(
+          reports: mine.filter(
             (r) => r.category === c.id && (!q || r.title.toLowerCase().includes(q) || r.description.toLowerCase().includes(q)),
           ),
         }))
         .filter((c) => c.reports.length),
-    [category, q],
+    [category, q, mine.length], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const month = data?.thisMonth;
@@ -55,9 +57,9 @@ export default function Reports({ status }) {
           <nav className="rp-card-box" aria-label="Report categories">
             <p className="rp-eyebrow">Categories</p>
             <button type="button" className={`rp-cat${category === 'all' ? ' on' : ''}`} onClick={() => setCategory('all')}>
-              All reports <span className="rp-count">{REPORTS.length}</span>
+              All reports <span className="rp-count">{mine.length}</span>
             </button>
-            {REPORT_CATEGORIES.map((c) => (
+            {REPORT_CATEGORIES.filter((c) => countFor(c.id)).map((c) => (
               <button key={c.id} type="button" className={`rp-cat${category === c.id ? ' on' : ''}`} onClick={() => setCategory(c.id)}>
                 {c.label} <span className="rp-count">{countFor(c.id)}</span>
               </button>
@@ -69,15 +71,15 @@ export default function Reports({ status }) {
             <dl>
               <div>
                 <dt>Gross sales</dt>
-                <dd>{month ? formatRupees(Math.round(month.grossSales)) : '—'}</dd>
+                <dd>{month?.grossSales != null ? formatRupees(Math.round(month.grossSales)) : '—'}</dd>
               </div>
               <div>
                 <dt>Receivables</dt>
-                <dd>{month ? formatRupees(Math.round(month.receivables)) : '—'}</dd>
+                <dd>{month?.receivables != null ? formatRupees(Math.round(month.receivables)) : '—'}</dd>
               </div>
               <div>
                 <dt>Avg collection</dt>
-                <dd>{month ? `${month.avgCollectionDays} days` : '—'}</dd>
+                <dd>{month?.avgCollectionDays != null ? `${month.avgCollectionDays} days` : '—'}</dd>
               </div>
             </dl>
             {error && !data && <p className="rp-note">{error.message}</p>}

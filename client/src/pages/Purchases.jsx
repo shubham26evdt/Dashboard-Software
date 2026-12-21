@@ -84,7 +84,7 @@ export function Payables({ params }) {
 
   const { totals, position, timeline } = data;
   const months = data.months.slice(-Number(range));
-  const positive = position.net >= 0;
+  const positive = position?.net >= 0; // no position: this person may not see receivables
   const max = Math.max(1, ...timeline.map((t) => t.amount));
 
   return (
@@ -106,6 +106,7 @@ export function Payables({ params }) {
       </div>
 
       <div className="ix-grid analytics">
+        {position && (
         <div className="ix-card ix-chart-card">
           <div className="ix-card-head">
             <h3>
@@ -137,6 +138,7 @@ export function Payables({ params }) {
             {formatRupees(Math.abs(position.net))} {positive ? 'inflow over outflow' : 'outflow over inflow'}
           </p>
         </div>
+        )}
 
         <div className="ix-card">
           <div className="ix-card-head">

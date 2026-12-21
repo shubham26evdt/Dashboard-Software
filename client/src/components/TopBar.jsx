@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown, Loader2, TriangleAlert, UploadCloud, UserPlus, X } from 'lucide-react';
+import { Check, ChevronDown, Loader2, TriangleAlert, UploadCloud, UserPlus, Users } from 'lucide-react';
 import { getMissingContacts, navigate, sendPendingToTally, triggerSync, useLiveData, useToast } from '../lib.js';
 import { useAuth } from '../auth.jsx';
 import { MenuItem, Popover, Toast } from './ui.jsx';
@@ -12,11 +12,13 @@ import '../topbar.css';
  */
 export default function TopBar({ status, onStatus }) {
   const [toast, showToast] = useToast();
-  const { user, workspace, signOut, openClient, changePassword } = useAuth();
+  const { user, signOut, changePassword, can, access } = useAuth();
+  const manageUsers = user?.canManageUsers && access.type !== 'provider';
+  const contactsAllowed = can('metric.contacts') && access.type !== 'support';
   const [modal, setModal] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [sending, setSending] = useState(false);
-  const { data: missing, reload: reloadMissing } = useLiveData(getMissingContacts);
+  const { data: missing, reload: reloadMissing } = useLiveData(contactsAllowed ? getMissingContacts : () => Promise.resolve(null));
 
   const company = status?.company ?? '';
   const connected = Boolean(status?.connected);
@@ -40,8 +42,9 @@ export default function TopBar({ status, onStatus }) {
 
   // Entries made in the dashboard that TallyPrime does not have (yet), or refused.
   const outbox = status?.outbox;
-  const waiting = outbox?.enabled ? outbox.waiting : 0;
-  const refused = outbox?.enabled ? outbox.failed : 0;
+  const sends = outbox?.enabled && can('outbox.send');
+  const waiting = sends ? outbox.waiting : 0;
+  const refused = sends ? outbox.failed : 0;
 
   async function sendAll() {
     setSending(true);
@@ -84,27 +87,15 @@ export default function TopBar({ status, onStatus }) {
             <MenuItem checked onClick={close}>
               {company || 'Connecting…'}
             </MenuItem>
-            <p className="tb-note">
-              {user?.role === 'client' || workspace
-                ? 'The company read from TallyPrime through the Tally Connector.'
-                : 'One company is connected in this demo. Set TALLY_COMPANY to pick another.'}
-            </p>
+            <p className="tb-note">One company is connected in this demo. Set TALLY_COMPANY to pick another.</p>
           </>
         )}
       </Popover>
 
-      <button type="button" className={`tb-sync ${syncTone}`} onClick={syncNow} disabled={syncing} title="Sync with TallyPrime now">
+      <button type="button" className={`tb-sync ${syncTone}`} onClick={syncNow} disabled={syncing || !can('sync.manual')} title={can('sync.manual') ? 'Sync with TallyPrime now' : 'TallyPrime connection'}>
         {syncing ? <Loader2 size={11} className="spin" /> : <span className="tb-dot" />}
         {syncLabel}
       </button>
-
-      {workspace && (
-        <button type="button" className="tb-pill viewing" onClick={() => openClient('')} title="What you enter here goes to this client's books. Click to go back to your own.">
-          <span className="tb-txt">Client: </span>
-          <b>{workspace.name}</b>
-          <X size={14} />
-        </button>
-      )}
 
       {waiting + refused > 0 && (
         <button
@@ -127,9 +118,11 @@ export default function TopBar({ status, onStatus }) {
 
       <div className="tb-spacer" />
 
-      <button type="button" className="tb-btn primary" onClick={() => setModal({ type: 'missing' })}>
-        <UserPlus size={16} strokeWidth={2.3} /> <span className="tb-txt">Set Contact Details</span>
-      </button>
+      {contactsAllowed && (
+        <button type="button" className="tb-btn primary" onClick={() => setModal({ type: 'missing' })}>
+          <UserPlus size={16} strokeWidth={2.3} /> <span className="tb-txt">Set Contact Details</span>
+        </button>
+      )}
       {missingCount > 0 && (
         <button
           type="button"
@@ -138,6 +131,11 @@ export default function TopBar({ status, onStatus }) {
           title={`${missingCount} customer${missingCount === 1 ? ' has' : 's have'} no email or phone number saved`}
         >
           <TriangleAlert size={15} /> <span className="tb-txt">Missing contact details</span>
+        </button>
+      )}
+      {manageUsers && (
+        <button type="button" className="tb-users" onClick={() => navigate('team')} aria-label="Users and permissions" title="Users and permissions">
+          <Users size={19} strokeWidth={2} />
         </button>
       )}
       <Popover
@@ -157,7 +155,7 @@ export default function TopBar({ status, onStatus }) {
                 <p className="tb-note">
                   Signed in as <b>{user.username}</b>
                 </p>
-                {user.role === 'admin' && <MenuItem onClick={() => { close(); navigate('admin/clients'); }}>Manage clients</MenuItem>}
+                {manageUsers && <MenuItem onClick={() => { close(); navigate('team'); }}>Users &amp; permissions</MenuItem>}
                 <MenuItem onClick={() => { close(); changePassword(); }}>Change password</MenuItem>
                 <MenuItem onClick={() => { close(); signOut(); }}>Log Out</MenuItem>
               </>

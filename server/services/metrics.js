@@ -19,7 +19,8 @@ export function formatINR(n) {
   return `${sign}₹${Math.round(abs).toLocaleString('en-IN')}`;
 }
 
-export function buildDashboard(snapshot, now = new Date()) {
+/** `visible(party)` limits the follow-up and reminder counts; `history: false` leaves out month-on-month changes. */
+export function buildDashboard(snapshot, now = new Date(), { visible = () => true, history = true } = {}) {
   const { overdueAlertDays, badDebtDays, upcomingWindowDays, slowCollectionDays, cashHealthyRatio } = config.rules;
   const { receivables: rec, payables: pay, vouchers } = snapshot;
   const totals = totalsOf(snapshot);
@@ -47,14 +48,14 @@ export function buildDashboard(snapshot, now = new Date()) {
   const collections = sumBy(thisMonth.filter((v) => /receipt/i.test(v.type)));
 
   // Month over month, against the daily snapshot from ~30 days ago
-  const prev = snapshotDaysAgo(30, now);
+  const prev = history ? snapshotDaysAgo(30, now) : null;
   const recMoM = prev ? change(recTotal, prev.receivables) : 0;
   const payMoM = prev ? change(payTotal, prev.payables) : 0;
   const netMoM = prev ? change(net, prev.net) : 0;
 
   const cashHealthy = cash >= payTotal * cashHealthyRatio;
-  const followUps = pendingFollowUps().length;
-  const reminders = remindersThisMonth(now).length;
+  const followUps = pendingFollowUps().filter((f) => visible(f.party)).length;
+  const reminders = remindersThisMonth(now).filter((r) => visible(r.party)).length;
 
   // ------------------------------------------------------------ highlights
   const highlights = [];

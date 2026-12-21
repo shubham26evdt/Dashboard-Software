@@ -745,6 +745,15 @@ kbd {
   margin-bottom: 38px;
 }
 
+/* someone who may not see the whole position: the remaining cards just flow */
+.overview.no-net {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+.overview:empty {
+  display: none;
+}
+
 .net-card {
   grid-column: 1;
   grid-row: 1 / span 2;

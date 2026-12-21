@@ -1,25 +1,19 @@
 // Sign-in. The dashboard is only put on screen for a signed-in account, so nothing is fetched before that.
-// Signing out, or changing which client is shown, reloads the page: nothing from before stays in memory.
+// Signing out reloads the page: nothing from before stays in memory.
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
-import { api, setWorkspaceId, SIGNED_OUT_EVENT } from './lib.js';
+import { api, SIGNED_OUT_EVENT } from './lib.js';
 import { Modal, ModalHeader } from './components/SendModals.jsx';
 import './modals.css';
 import './auth.css';
 
-const AuthContext = createContext({ authEnabled: false, user: null, workspace: null });
-/** { authEnabled, user: { name, username, role }, workspace: the client the administrator is looking at, signOut, ... } */
-export const useAuth = () => useContext(AuthContext);
-
+const AuthContext = createContext({ authEnabled: false, user: null, access: { full: true }, can: () => true });
 /**
- * A refresh, or a page opened afresh, asks for the sign-in again: the sign-in is ended before the page loads. The one
- * exception is the reload the dashboard makes itself when the administrator switches to a client's dashboard (openClient).
- * It is read once, when the page loads, because React runs effects twice in development.
+ * { authEnabled, user: { name, username, role, access, canManageUsers }, access, can(feature), signOut, ... }.
+ * `can` is for showing and hiding; the server is what enforces it.
  */
-const KEEP_KEY = 'td-keep-signed-in';
-let keepThisLoad = sessionStorage.getItem(KEEP_KEY) === '1';
-sessionStorage.removeItem(KEEP_KEY);
+export const useAuth = () => useContext(AuthContext);
 
 function reloadAtStart() {
   window.location.hash = '';
@@ -29,17 +23,7 @@ function reloadAtStart() {
 function signOut() {
   api('/auth/logout', { method: 'POST' })
     .catch(() => {})
-    .finally(() => {
-      setWorkspaceId('');
-      reloadAtStart();
-    });
-}
-
-/** Shows a client's dashboard in this tab (administrator only); '' goes back to the dashboard's own. */
-function openClient(id) {
-  setWorkspaceId(id);
-  sessionStorage.setItem(KEEP_KEY, '1');
-  reloadAtStart();
+    .finally(reloadAtStart);
 }
 
 export default function AuthGate({ children }) {
@@ -47,26 +31,40 @@ export default function AuthGate({ children }) {
   const [unreachable, setUnreachable] = useState(false);
   const [changing, setChanging] = useState(false);
   const closeChanging = useCallback(() => setChanging(false), []);
+  // What the signed-in person may do, asked once they are in (null until then).
+  const [access, setAccess] = useState(null);
+  const [accessError, setAccessError] = useState('');
 
+  // A refresh, or a page opened afresh, asks for the sign-in again: the sign-in is ended before the page loads.
   const load = useCallback(() => {
     setUnreachable(false);
-    const start = keepThisLoad
-      ? Promise.resolve()
-      : api('/auth/logout', { method: 'POST' })
-          .catch(() => {})
-          .then(() => setWorkspaceId(''));
-    start
+    api('/auth/logout', { method: 'POST' })
+      .catch(() => {})
       .then(() => api('/auth/me'))
-      .then((answer) => {
-        keepThisLoad = false;
-        if (!answer.workspace) setWorkspaceId('');
-        setMe(answer);
-      })
+      .then(setMe)
       .catch(() => setUnreachable(true));
   }, []);
   useEffect(load, [load]);
 
-  // A session that ran out, was switched off or whose client was removed: start again from the sign-in.
+  const loadAccess = useCallback(() => {
+    setAccessError('');
+    api('/access/me')
+      .then((a) => setAccess({ ...a, can: new Set(a.can) }))
+      .catch((err) => setAccessError(err.message));
+  }, []);
+  const ready = Boolean(me && (!me.authEnabled || (me.user && !me.user.mustChangePassword)));
+  useEffect(() => {
+    if (ready) loadAccess();
+  }, [ready, loadAccess]);
+  // The super admin's access changes when the owner switches support access on or off, or it runs out.
+  const provider = me?.user?.role === 'superadmin';
+  useEffect(() => {
+    if (!ready || !provider) return undefined;
+    const timer = setInterval(loadAccess, 20_000);
+    return () => clearInterval(timer);
+  }, [ready, provider, loadAccess]);
+
+  // A session that ran out or was switched off: start again from the sign-in.
   const signedIn = Boolean(me?.user);
   useEffect(() => {
     if (!signedIn) return undefined;
@@ -105,8 +103,28 @@ export default function AuthGate({ children }) {
     );
   }
 
+  if (!access) {
+    return (
+      <AuthShell>
+        {accessError ? (
+          <>
+            <p className="auth-lead">{accessError}</p>
+            <button type="button" className="btn-primary auth-submit" onClick={loadAccess}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <p className="auth-lead">
+            <Loader2 size={15} className="spin" /> Loading…
+          </p>
+        )}
+      </AuthShell>
+    );
+  }
+
+  const can = (feature) => access.full || access.can.has(feature);
   return (
-    <AuthContext.Provider value={{ ...me, signOut, openClient, changePassword: () => setChanging(true) }}>
+    <AuthContext.Provider value={{ ...me, access, can, signOut, changePassword: () => setChanging(true) }}>
       {children}
       {changing && (
         <Modal onClose={closeChanging} labelledBy="password-title" className="auth-modal">
@@ -175,10 +193,10 @@ function Login({ onSignedIn }) {
   }
 
   return (
-    <AuthShell title="Sign in" lead="Use the username and password you were given.">
+    <AuthShell title="Sign in" lead="Use the username or email and the password you were given.">
       <form onSubmit={submit}>
         <label className="auth-field">
-          <span>Username</span>
+          <span>Username or email</span>
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}

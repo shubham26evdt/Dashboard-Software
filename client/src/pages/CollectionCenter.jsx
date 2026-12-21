@@ -38,6 +38,7 @@ import { downloadXlsx, printPdf } from '../exportFiles.js';
 import { reminderMessage, SendModalHost } from '../components/SendModals.jsx';
 import DeliveryTicks, { useWhatsAppTicks } from '../components/Ticks.jsx';
 import { AddTaskModal, HistoryModal } from '../components/CollectionModals.jsx';
+import { useAuth } from '../auth.jsx';
 import '../collections.css';
 
 const TABS = [
@@ -99,6 +100,7 @@ const EMPTY_FILTERS = { manager: '', group: '', stage: '', amount: '', followUp:
 
 export default function CollectionCenter({ params }) {
   const { data, error, reload } = useLiveData(getCollections);
+  const { can } = useAuth();
   const [toast, showToast] = useToast();
   const ticksFor = useWhatsAppTicks();
 
@@ -292,10 +294,12 @@ export default function CollectionCenter({ params }) {
             <p className="cc-sub">Who should your team call first to recover the most money today?</p>
           </div>
           <div className="cc-actions">
-            <button type="button" className={`btn-mint${data?.settings.autoReminders ? ' on' : ''}`} onClick={toggleAuto} disabled={!data || busy === 'auto'}>
-              {data?.settings.autoReminders ? <Check size={15} /> : <Bell size={15} />}
-              {data?.settings.autoReminders ? 'Auto-reminders on' : 'Set Auto-reminders for all'}
-            </button>
+            {can('settings.autoshare') && (
+              <button type="button" className={`btn-mint${data?.settings.autoReminders ? ' on' : ''}`} onClick={toggleAuto} disabled={!data || busy === 'auto'}>
+                {data?.settings.autoReminders ? <Check size={15} /> : <Bell size={15} />}
+                {data?.settings.autoReminders ? 'Auto-reminders on' : 'Set Auto-reminders for all'}
+              </button>
+            )}
             <button type="button" className="btn-navy" onClick={bulkRemind} disabled={!data || busy === 'bulk'}>
               {busy === 'bulk' ? <Loader2 size={15} className="spin" /> : <MessageSquareText size={15} />} Send Bulk Reminders
             </button>
@@ -362,6 +366,7 @@ export default function CollectionCenter({ params }) {
               onClick={() => setFocus('overdue')}
               info="Bills past their due date."
             />
+            {summary.advancePaid !== undefined && (
             <StatCell
               label="Advance paid"
               value={formatRupees(summary.advancePaid)}
@@ -372,6 +377,7 @@ export default function CollectionCenter({ params }) {
               onClick={() => setShowAdvance((s) => !s)}
               info="Advances paid to vendors (debit balances under Sundry Creditors)."
             />
+            )}
             <StatCell
               label="Outstanding in branch"
               value={formatRupees(summary.branchOutstanding)}
@@ -431,9 +437,11 @@ export default function CollectionCenter({ params }) {
               </div>
 
               <div className="cc-filters">
-                <FilterField label="Account manager">
-                  <SelectBox value={filters.manager} onChange={setFilter('manager')} placeholder="All managers" options={data.managers.map((m) => ({ value: m, label: m }))} />
-                </FilterField>
+                {can('cash.managers') && (
+                  <FilterField label="Account manager">
+                    <SelectBox value={filters.manager} onChange={setFilter('manager')} placeholder="All managers" options={data.managers.map((m) => ({ value: m, label: m }))} />
+                  </FilterField>
+                )}
                 <FilterField label="Group">
                   <SelectBox value={filters.group} onChange={setFilter('group')} placeholder="All groups" options={data.groups.map((g) => ({ value: g, label: g }))} />
                 </FilterField>
@@ -539,6 +547,7 @@ function Avatar({ name }) {
 }
 
 function SummaryTable({ rows, stages, sort, onSort, ageKey, onContact, onStage, onMenu, ticksFor }) {
+  const { can } = useAuth();
   return (
     <div className="cc-table-wrap">
       <table className="cc-table">
@@ -601,8 +610,8 @@ function SummaryTable({ rows, stages, sort, onSort, ageKey, onContact, onStage, 
                     {(close) => (
                       <>
                         <MenuItem onClick={() => { close(); onMenu(c, 'sms'); }}>SMS</MenuItem>
-                        <MenuItem onClick={() => { close(); onMenu(c, 'auto'); }}>Set auto-reminder</MenuItem>
-                        <MenuItem onClick={() => { close(); onMenu(c, 'task'); }}>Add task</MenuItem>
+                        {can('crm.manage') && <MenuItem onClick={() => { close(); onMenu(c, 'auto'); }}>Set auto-reminder</MenuItem>}
+                        {can('crm.task') && <MenuItem onClick={() => { close(); onMenu(c, 'task'); }}>Add task</MenuItem>}
                         <MenuItem onClick={() => { close(); onMenu(c, 'history'); }}>History</MenuItem>
                       </>
                     )}
@@ -723,6 +732,7 @@ function CrmBoard({ rows, stages, onStage }) {
 function ActionsList({ showToast }) {
   const { data, error, reload } = useLiveData(getFollowUps);
   const [showDone, setShowDone] = useState(false);
+  const { can } = useAuth();
 
   async function done(item) {
     try {
@@ -772,7 +782,7 @@ function ActionsList({ showToast }) {
                 <span className={`tag tone-${f.status === 'done' ? 'green' : 'blue'}`}>{f.status === 'done' ? 'Done' : 'Pending'}</span>
               </td>
               <td className="center">
-                {f.status === 'pending' && (
+                {f.status === 'pending' && can('crm.task') && (
                   <button type="button" className="remind-btn" onClick={() => done(f)}>
                     <Check size={12} /> Done
                   </button>
