@@ -341,7 +341,10 @@ async function ensureAdmin() {
   console.log(`[auth] Administrator sign-in created. Username and password are in ${PASSWORD_FILE}`);
 }
 
-/** Makes (or updates) the super admin when a password for one is configured. */
+/**
+ * Makes (or updates) the super admin when a password for one is configured. That password only gets them in once:
+ * they choose their own at the first sign-in, and it stays until a different one is configured.
+ */
 async function ensureSuperAdmin() {
   const { superUsername, superPassword, superPasswordHash } = config.auth;
   const hashed = /^scrypt\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/.test(superPasswordHash) ? superPasswordHash : '';
@@ -351,18 +354,24 @@ async function ensureSuperAdmin() {
   if (!plain && !hashed) return;
 
   const existing = superAccount();
-  if (existing) {
-    const changed = plain ? !(await verifyPassword(plain, existing.passwordHash)) : hashed !== (await getMeta('super_hash'));
-    if (!changed) return;
-    await save({ ...existing, passwordHash: plain ? await hashPassword(plain) : hashed, mustChange: false });
+  // What was configured the last time it was applied (a hash), to tell a new setting from the same one.
+  const applied = await getMeta('super_hash');
+  const same = plain ? await verifyPassword(plain, applied ?? existing?.passwordHash) : hashed === applied;
+  if (!plain) await setMeta('super_hash', hashed);
+  else if (!same || !applied) await setMeta('super_hash', await hashPassword(plain));
+
+  if (!existing) {
+    const username = usernameTaken(superUsername) ? `${superUsername}.support` : superUsername;
+    await insert({ id: 'superadmin', username, name: 'Super admin', role: 'superadmin', passwordHash: plain ? await hashPassword(plain) : hashed, active: true, mustChange: true });
+    console.log(`[auth] Super admin sign-in created (username ${username}).`);
+  } else if (!same) {
+    await save({ ...existing, passwordHash: plain ? await hashPassword(plain) : hashed, mustChange: true });
     await endSessionsOf(existing.id);
     console.log('[auth] The super admin password was set from the settings.');
-  } else {
-    const username = usernameTaken(superUsername) ? `${superUsername}.support` : superUsername;
-    await insert({ id: 'superadmin', username, name: 'Super admin', role: 'superadmin', passwordHash: plain ? await hashPassword(plain) : hashed, active: true, mustChange: false });
-    console.log(`[auth] Super admin sign-in created (username ${username}).`);
+  } else if (!existing.mustChange && (plain ? await verifyPassword(plain, existing.passwordHash) : existing.passwordHash === hashed)) {
+    // Still on the configured password (set up before it had to be changed).
+    await save({ ...existing, mustChange: true });
   }
-  if (!plain) await setMeta('super_hash', hashed);
 }
 
 export async function loadAccounts() {

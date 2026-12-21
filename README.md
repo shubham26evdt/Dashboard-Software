@@ -287,7 +287,7 @@ Passwords cross the network with every sign-in. Outside your own network, put th
 | Administrator | the business | Everything in their dashboard, and adds, edits, switches off and deletes users |
 | User | their staff | What their access type allows |
 
-**Super admin.** There is none until a password for one is configured, and no default password exists. Either set `SUPER_ADMIN_PASSWORD` in `.env` and restart, or build the installer with `npm run installer -- --super-password "..."` (only a hash goes into the setup). The username is `superadmin` unless `SUPER_ADMIN_USERNAME` (or `--super-user`) says otherwise. Without a super admin the administrator may add any number of users.
+**Super admin.** There is none until a password for one is configured, and no default password exists. The configured password is used for the first sign-in only: the super admin then has to choose their own, which stays until a different one is configured (also the way back in if it is forgotten). Either set `SUPER_ADMIN_PASSWORD` in `.env` and restart, or build the installer with `npm run installer -- --super-password "..."` (only a hash goes into the setup). The username is `superadmin` unless `SUPER_ADMIN_USERNAME` (or `--super-user`) says otherwise. Without a super admin the administrator may add any number of users.
 
 **Support access.** By default the super admin sees none of the business's figures, customers or staff. The administrator can switch on **Allow support access** (under *Users*): for 24 hours the super admin can then look at everything, read-only. It can be switched off at any time. When the super admin resets the administrator's password, the administrator is told at their next sign-in. Tell the business that the support account exists.
 
