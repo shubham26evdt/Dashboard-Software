@@ -9,6 +9,7 @@ import {
   CreditCard,
   FilePen,
   FileText,
+  Landmark,
   LayoutGrid,
   NotebookText,
   ReceiptText,
@@ -67,6 +68,12 @@ export const MENU = [
       { id: 'purchases/payments', label: 'Payment Done', icon: CircleCheck },
       { id: 'purchases/debit-notes', label: 'Debit Notes', icon: StickyNote },
     ],
+  },
+  {
+    id: 'banking',
+    label: 'Banking To Tally',
+    icon: Landmark,
+    accent: 'teal',
   },
   { id: 'stock', label: 'Stock Items', icon: Box },
 ];

@@ -270,3 +270,10 @@
   color: #8a8fa0;
   font-size: 13px;
 }
+
+@media (max-width: 640px) {
+  .stk-actions {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+}

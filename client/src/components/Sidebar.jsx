@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { ChevronRight, RefreshCw, Search, Users } from 'lucide-react';
 import { MENU } from '../menu.js';
 import { navigate, timeAgo, triggerSync, useNow } from '../lib.js';
 import { useAuth } from '../auth.jsx';
 import { routeKeys } from '../../../server/shared/permissions.js';
 
-const isCollapsed = () => window.matchMedia('(max-width: 1000px)').matches;
+// The narrow icon-only rail; on a phone the menu is a full drawer instead.
+const isCollapsed = () => window.matchMedia('(min-width: 641px) and (max-width: 1000px)').matches;
+const CLIENTS_ITEM = { id: 'admin/clients', label: 'Clients', icon: Users };
 
-export default function Sidebar({ route, status, onStatus }) {
+export default function Sidebar({ route, status, onStatus, open: drawerOpen }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(() => {
     const parent = MENU.find((m) => m.children?.some((c) => c.id === route));
@@ -20,15 +22,16 @@ export default function Sidebar({ route, status, onStatus }) {
     if (parent) setOpen((o) => (o[parent.id] ? o : { ...o, [parent.id]: true }));
   }, [route]);
 
-  const { can, access } = useAuth();
+  const { user, can, access } = useAuth();
   // Only what this person may open; a group with nothing left in it goes too.
   const menu = useMemo(() => {
     const open = (id) => routeKeys(id)?.some(can) ?? true;
     const allowed = MENU.map((item) => (item.children ? { ...item, children: item.children.filter((c) => open(c.id)) } : item)).filter(
       (item) => (item.children ? item.children.length > 0 : open(item.id)),
     );
-    return access.type === 'provider' ? allowed.filter((item) => item.id === 'dashboard').map((item) => ({ ...item, label: 'Overview' })) : allowed;
-  }, [access]); // eslint-disable-line react-hooks/exhaustive-deps
+    const list = access.type === 'provider' ? allowed.filter((item) => item.id === 'dashboard').map((item) => ({ ...item, label: 'Overview' })) : allowed;
+    return user?.canManageClients ? [...list, CLIENTS_ITEM] : list;
+  }, [user?.canManageClients, access]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = query.trim().toLowerCase();
   const items = useMemo(() => {
     if (!q) return menu;
@@ -58,7 +61,7 @@ export default function Sidebar({ route, status, onStatus }) {
   }
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar${drawerOpen ? ' open' : ''}`}>
       <label className="side-search" title="Search or jump to…">
         <Search size={15} />
         <input

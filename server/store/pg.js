@@ -168,10 +168,38 @@ ALTER TABLE entries ADD COLUMN IF NOT EXISTS tally_error text NOT NULL DEFAULT '
 ALTER TABLE entries ADD COLUMN IF NOT EXISTS tally_at    timestamptz;
 ALTER TABLE entries ADD COLUMN IF NOT EXISTS tally_tries integer NOT NULL DEFAULT 0;
 
--- Bank statement import was taken out of the dashboard: what it kept (the statements and their lines) goes too.
-DROP TABLE IF EXISTS bank_lines;
-DROP TABLE IF EXISTS bank_rules;
-DELETE FROM entries WHERE kind = 'bank-statements';
+-- The transactions read out of an uploaded bank statement (one row per line of the statement). A person picks
+-- the ledger each belongs to; posting turns it into a Payment, Receipt or Contra voucher in TallyPrime.
+CREATE TABLE IF NOT EXISTS bank_lines (
+  id           text PRIMARY KEY,
+  statement_id text NOT NULL REFERENCES entries (id) ON DELETE CASCADE,
+  line_no      integer NOT NULL,
+  txn_date     date NOT NULL,
+  narration    text NOT NULL DEFAULT '',
+  ref          text NOT NULL DEFAULT '',
+  debit        numeric NOT NULL DEFAULT 0,
+  credit       numeric NOT NULL DEFAULT 0,
+  balance      numeric,
+  fingerprint  text NOT NULL DEFAULT '',
+  ledger       text NOT NULL DEFAULT '',
+  invoices     jsonb NOT NULL DEFAULT '[]',
+  status       text NOT NULL DEFAULT 'new',
+  skip_reason  text NOT NULL DEFAULT '',
+  number       text NOT NULL DEFAULT '',
+  tally_id     text,
+  tally_error  text NOT NULL DEFAULT '',
+  tally_at     timestamptz,
+  tally_tries  integer NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS bank_lines_statement ON bank_lines (statement_id, line_no);
+
+-- What was learned from lines that were posted: the words of a payee -> the ledger it belongs to.
+CREATE TABLE IF NOT EXISTS bank_rules (
+  key        text PRIMARY KEY,
+  ledger     text NOT NULL,
+  uses       integer NOT NULL DEFAULT 1,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 
 CREATE TABLE IF NOT EXISTS snapshots (
   date          date PRIMARY KEY,
@@ -181,21 +209,29 @@ CREATE TABLE IF NOT EXISTS snapshots (
   net           numeric NOT NULL
 );
 
--- Who can sign in: the administrator, the users they add and the super admin.
+-- Who can sign in: the administrator, and one account per client. A client's books are not in this database:
+-- each client has a dashboard and database of its own (see server/clients/instances.js).
 CREATE TABLE IF NOT EXISTS accounts (
   id            text PRIMARY KEY,
   username      text NOT NULL UNIQUE,
   name          text NOT NULL,
-  role          text NOT NULL,                  -- 'admin', 'user' or 'superadmin'
+  role          text NOT NULL,                  -- 'admin' or 'client'
   password_hash text NOT NULL,
   active        boolean NOT NULL DEFAULT false, -- may this account sign in?
   must_change   boolean NOT NULL DEFAULT false, -- ask for a new password at the next sign-in
+  slot          integer UNIQUE,                 -- client only: decides the ports of its dashboard
+  connector_key text UNIQUE,                    -- client only: what its Tally Connector presents
   created_at    timestamptz NOT NULL DEFAULT now(),
   last_login_at timestamptz
 );
 
--- Users the admin adds (role 'user') have an access type. The super admin has role 'superadmin'.
-ALTER TABLE accounts ADD COLUMN IF NOT EXISTS access text NOT NULL DEFAULT '';
+-- Users the admin adds (role 'user'): their access type, and whose dashboard they belong to ('' = this one,
+-- otherwise a client account's id). The super admin has role 'superadmin'.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS access   text NOT NULL DEFAULT '';
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS owner_id text NOT NULL DEFAULT '';
+-- A database from while there were no client accounts has lost these two.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS slot          integer UNIQUE;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS connector_key text UNIQUE;
 
 -- Signed-in browsers. Only a hash of the cookie is kept.
 CREATE TABLE IF NOT EXISTS sessions (
@@ -203,18 +239,6 @@ CREATE TABLE IF NOT EXISTS sessions (
   account_id text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
   expires_at timestamptz NOT NULL
 );
-
--- Client accounts were taken out of the dashboard: their sign-ins, and those of their users, go too.
--- (Their data folders under <data folder>/clients stay on disk.)
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'accounts' AND column_name = 'owner_id') THEN
-    DELETE FROM accounts WHERE owner_id <> '';
-  END IF;
-END $$;
-DELETE FROM accounts WHERE role = 'client';
-ALTER TABLE accounts DROP COLUMN IF EXISTS owner_id;
-ALTER TABLE accounts DROP COLUMN IF EXISTS slot;
-ALTER TABLE accounts DROP COLUMN IF EXISTS connector_key;
 
 -- What each access type may do, which users are assigned to which Tally groups, and the admin's own groups of
 -- customers. Kept apart from the settings table, which the demo data replaces every month.

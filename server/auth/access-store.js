@@ -1,5 +1,6 @@
 // What the access types may do, the Tally groups users are assigned to, and the admin's own groups of customers.
-// Kept in memory and written through to Postgres.
+// These belong to the books being shown, so each client's dashboard keeps its own. Kept in memory and written
+// through to Postgres.
 
 import crypto from 'node:crypto';
 import '../store/db.js'; // creates the tables
@@ -45,7 +46,7 @@ export async function saveRole(type, changes = {}) {
 
 // ----------------------------------------------------------------- groups
 
-/** The admin's own groups of customers: [{ id, name, parties: [] }]. */
+/** The admin's own groups: [{ id, name, parties: [], organization, ownerId, members: [], weeklyReport }]. `parties` are customers. */
 export const customGroups = () => cache.get('groups') ?? [];
 
 function cleanParties(parties) {
@@ -53,12 +54,22 @@ function cleanParties(parties) {
   return [...new Set(parties.map((p) => String(p).trim()).filter(Boolean))];
 }
 
-export async function saveGroup(id, { name, parties }) {
+export async function saveGroup(id, { name, parties, organization, ownerId, members, weeklyReport }) {
   const list = customGroups();
   const existing = id ? list.find((g) => g.id === id) : null;
   if (id && !existing) return null;
   if (!existing && list.length >= 200) throw new InvalidInput('There are too many groups already.');
-  const next = { id: existing?.id ?? `g-${crypto.randomBytes(5).toString('hex')}`, name: text(name ?? existing?.name, 'A group name', 80), parties: cleanParties(parties ?? existing?.parties ?? []) };
+  const owner = String(ownerId ?? existing?.ownerId ?? '');
+  const userIds = members ?? existing?.members ?? [];
+  const next = {
+    id: existing?.id ?? `g-${crypto.randomBytes(5).toString('hex')}`,
+    name: text(name ?? existing?.name, 'A group name', 80),
+    parties: cleanParties(parties ?? existing?.parties ?? []),
+    organization: text(organization ?? existing?.organization, 'An organization', 200),
+    ownerId: text(owner, 'A group owner', 60),
+    members: [...new Set((Array.isArray(userIds) ? userIds : []).map(String))].filter((u) => u !== owner).slice(0, 500),
+    weeklyReport: (weeklyReport ?? existing?.weeklyReport) === true,
+  };
   if (list.some((g) => g.id !== next.id && g.name.toLowerCase() === next.name.toLowerCase())) throw new InvalidInput('A group with that name already exists.');
   await put('groups', existing ? list.map((g) => (g.id === next.id ? next : g)) : [...list, next]);
   return next;

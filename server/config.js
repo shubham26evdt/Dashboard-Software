@@ -96,6 +96,8 @@ export const config = {
     /** Where receipts that are not cash are deposited. Empty = the first ledger under Bank Accounts. */
     bankLedger: (process.env.TALLY_BANK_LEDGER || '').trim(),
     godown: (process.env.TALLY_GODOWN || 'Main Location').trim(),
+    /** Where bank statement lines with no ledger go, when a person chooses to post them anyway. */
+    suspenseLedger: (process.env.TALLY_SUSPENSE_LEDGER || 'Suspense').trim(),
     /** The tax and rounding ledgers of an item invoice. Created in TallyPrime when missing. */
     cgstLedger: (process.env.TALLY_CGST_LEDGER || 'Output CGST').trim(),
     sgstLedger: (process.env.TALLY_SGST_LEDGER || 'Output SGST').trim(),
@@ -107,14 +109,24 @@ export const config = {
   syncIntervalMs: positive(process.env.SYNC_INTERVAL_MS, 15_000),
   tallyTimeoutMs: positive(process.env.TALLY_TIMEOUT_MS, 20_000),
   port: positive(process.env.PORT, 4000),
-  /** Network address to listen on. Unset = all of them. */
+  /**
+   * Which proxies to believe about who is calling (Express "trust proxy"). The default trusts only a program on this
+   * PC (a Cloudflare tunnel, nginx), so the sign-in limit counts each visitor on its own instead of counting the
+   * tunnel. Use "false" when the dashboard is reached directly, or a count/address for a proxy on another machine.
+   */
+  trustProxy: (() => {
+    const v = (process.env.TRUST_PROXY || 'loopback').trim();
+    return /^(true|false)$/i.test(v) ? v.toLowerCase() === 'true' : /^\d+$/.test(v) ? Number(v) : v;
+  })(),
+  /** Network address to listen on. Unset = all of them. A client's dashboard is only reachable from this PC. */
   listenHost: (process.env.LISTEN_HOST || '').trim() || undefined,
   /**
-   * Sign-in. The administrator signs in to this dashboard and can add users of their own.
-   * AUTH=off removes the login.
+   * Sign-in. The administrator signs in to this dashboard and creates a login for each client, whose Tally PC
+   * connects through the Tally Connector with that client's own key. AUTH=off removes the login (and with it the
+   * client accounts).
    */
   auth: {
-    enabled: (process.env.AUTH || 'on').trim().toLowerCase() !== 'off',
+    enabled: (process.env.AUTH || 'on').trim().toLowerCase() !== 'off' && !process.env.HUB_SECRET,
     adminUsername: (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase(),
     /** When set, this is the administrator's password (also the way back in if it was forgotten). */
     adminPassword: process.env.ADMIN_PASSWORD || '',
@@ -131,6 +143,12 @@ export const config = {
     superPassword: process.env.SUPER_ADMIN_PASSWORD || '',
     superPasswordHash: (process.env.SUPER_ADMIN_PASSWORD_HASH || '').trim(),
   },
+  clients: {
+    /** Each client's own dashboard takes three ports from here up (web, database, one-copy lock). */
+    portBase: positive(process.env.CLIENT_PORT_BASE, 4600),
+  },
+  /** Set only in a client's own dashboard: it answers only requests the main dashboard passes on with this. */
+  hubSecret: process.env.HUB_SECRET || '',
   /**
    * Postgres for the app's own data. Unset = the built-in development database
    * that `npm run dev` starts (scripts/dev-db.js). Set it to use a real server.

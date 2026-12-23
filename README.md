@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and sign in (see [Sign-in and users](#sign-in-and-users)): the first start creates the username `admin` and leaves its password in `data/admin-login.txt`. `npm run dev` starts a development Postgres (see [Database](#database-postgres)), the mock TallyPrime, the WhatsApp simulator (see [WhatsApp](#whatsapp-and-delivery-ticks)), the API (with `node --watch`) and Vite together. The demo books show:
+Open http://localhost:5173 and sign in (see [Sign-in and clients](#sign-in-and-clients)): the first start creates the username `admin` and leaves its password in `data/admin-login.txt`. `npm run dev` starts a development Postgres (see [Database](#database-postgres)), the mock TallyPrime, the WhatsApp simulator (see [WhatsApp](#whatsapp-and-delivery-ticks)), the API (with `node --watch`) and Vite together. The demo books show:
 
 | Figure | Value |
 | --- | --- |
@@ -66,10 +66,12 @@ Open http://localhost:5173 and sign in (see [Sign-in and users](#sign-in-and-use
   - **Debit Notes:** debit-note vouchers with total, balance, status (Closed when it is fully adjusted against bills, Open otherwise) and Tally's reference number.
   The demo books include 12 paid purchase bills (each settled by one of the 12 payments) and two debit notes (one open, one closed), so these pages are not empty. They are in `mock-tally/data.js`; restart `npm run dev` to pick them up.
 - **Stock Items:** one row per stock item with what was sold (quantity, value before tax, average sales price, last sale date) and what is in stock now (quantity, value, average cost price, which is Tally's closing rate). The sold figures count the sales vouchers of the last 12 months, or only the period picked in the date range. Search by name; filter by inventory (in stock, out of stock, negative, not sold in the period), by group and by category; sort any column; *Export Excel*. *Add Stock Item* opens the Create Entries form: an item added there is sent to TallyPrime as a stock item and then comes back in the table with the rest. Until TallyPrime has it, its row has a **Not synced** (or **Refused**) tag and opens again when you click it. The sales figures come from a second, optional request to Tally; if Tally refuses it the sold columns show a dash.
+- **Banking To Tally:** an inbox for bank statements, in the same style as the Purchase Bills inbox. *Upload Excel* (and the *Upload Statement* button) take .xls, .xlsx or .csv files by drag and drop or browse; each is read into its transactions. A statement is **To review**; *Review* opens every transaction with a suggested ledger, and *Approve & post* sends the lines to TallyPrime as Receipt, Payment and Contra vouchers (see [Writing to TallyPrime](#writing-to-tallyprime)). A statement is **Posted** when all its lines are, **Approved** while TallyPrime could not be reached, and **Error** while it refused some. The *WhatsApp forward* card is shown as not connected (it needs a WhatsApp Business number) and *Email inbox* says Coming Soon. The demo has six sample statements with ten transactions each.
 - **Create Entries** (14 pages: Invoice, Sales Order, Ledger, Purchase Bills, Purchase Order, Debit Note, Credit Note, Delivery Note, Receipt Note, Stock Item, Contra Entry, Stock Journal, Receipts, Journals). Each lists the entries made *in the dashboard* and has a "Create ..." button that opens a form for that kind (customer or vendor suggested from TallyPrime, open invoices to tick on a receipt, stock groups, and so on). Click a row to edit it; the dialog also deletes. Entries are saved in the dashboard's own database (table `entries`) **and sent to TallyPrime when they are saved**, so they change the books: see [Writing to TallyPrime](#writing-to-tallyprime). Details worth knowing:
   - *Invoice* is the "Created Invoice" tab, which also appears on Sales → Invoices; *Share* opens WhatsApp with the details typed in (you pick the chat) or copies them; *Create E-Invoice* needs a GST portal login and only says so.
   - *Purchase Bills* is an inbox: new bills are **To review**, *Approve* sends the bill to TallyPrime as a Purchase voucher: it moves to **Posted**, or to **Error** with TallyPrime's reason (or stays **Approved** if TallyPrime cannot be reached, and is sent later). The *Upload PDF / image* card takes files by drag and drop or browse, but only keeps each file's name as a note on a new bill (nothing is read or stored). The *WhatsApp forward* card is shown as not connected: it needs a WhatsApp Business number.
   - In demo mode (`DEMO_DATA` not `off`) a few sample entries are added once so the pages are not empty; they can be edited or deleted and stay deleted. With `DEMO_DATA=off` the pages start empty.
+- **Sidebar sections that are not built yet:** PDCs (Received, Issued). They are in the menu and open a page that says "Not built yet" and what the section will do.
 - There are no Campaign, Sell or Communication sections. Messages sent are still recorded (see `GET /api/reminders`) and each customer's history is in the Collection Center (**History**).
 
 Sending a reminder, invoice or receipt only records it in the communication log (shown per customer under **History** in the Collection Center). Delivery through WhatsApp, email or SMS providers is listed under production next steps.
@@ -118,6 +120,7 @@ TallyPrime holds the accounting books and is only ever read. Everything the app 
 | `reminders` | The communication log: every message sent and call logged, with recipients and text |
 | `customers` | Contacts, account manager, CRM stage, payment term and auto-reminder schedule (type, interval or days) per customer |
 | `settings` | App settings (auto-reminders for all customers) |
+| `bank_lines`, `bank_rules` | The transactions read out of uploaded bank statements (date, narration, amount, the ledger chosen, and how posting went), and the payee -> ledger rules learned from posted lines |
 | `entries` | What was entered on the Create Entries screens (kind, date, party, amount, status, and a `details` column for the fields of that kind). Each is sent to TallyPrime when saved; `tally_id`, `tally_error`, `tally_at` and `tally_tries` record how that went |
 | `snapshots` | One row of totals per day, for month-over-month figures |
 | `meta` | Schema version and the month the demo data was made for |
@@ -267,29 +270,42 @@ For IT staff, Setup can run without questions: set `TD_NONINTERACTIVE=1` and `TD
 
 The starting password stays in `app\.env` as `ADMIN_START_PASSWORD` and is only used until the first change. If a client forgets their own password afterwards, set `ADMIN_PASSWORD` in `app\.env` and restart.
 
-## Sign-in and users
+## Sign-in and clients
 
-The dashboard asks for a sign-in. There is one **administrator**, the **users** they add (see [Users and permissions](#users-and-permissions)) and optionally a **super admin** above them.
+The dashboard asks for a sign-in. There is one **administrator**, the **users** they add (see [Users and permissions](#users-and-permissions)), optionally a **super admin** above them, and one account for each **client** whose TallyPrime connects through the [Tally Connector](#tally-connector-when-the-dashboard-cannot-reach-the-tally-pc).
 
-**How long a sign-in lasts.** Every time the page loads (a refresh, a new tab, a pasted link, reopening the browser) the dashboard asks for the sign-in again, because loading the page ends the previous one (`auth.jsx`). As a backstop, the browser forgets the sign-in when it is closed and the server ends it after 12 hours (`SESSION_MS` in `server/auth/accounts.js`). Opening a second tab signs the first one out, since they share one sign-in.
+**How long a sign-in lasts.** Every time the page loads (a refresh, a new tab, a pasted link, reopening the browser) the dashboard asks for the sign-in again, because loading the page ends the previous one (`auth.jsx`). The only reload that keeps it is the one the dashboard makes itself when the administrator opens a client. As a backstop, the browser forgets the sign-in when it is closed and the server ends it after 12 hours (`SESSION_MS` in `server/auth/accounts.js`). Opening a second tab signs the first one out, since they share one sign-in.
 
 **Administrator.** The first start creates the username `admin` with a random password and writes both to `<data folder>/admin-login.txt`. You choose your own password at the first sign-in, and the file is deleted. If the password is forgotten, set `ADMIN_PASSWORD` in `.env` and restart.
 
-Passwords cross the network with every sign-in. Outside your own network, put the dashboard behind **HTTPS** (a reverse proxy that sends `X-Forwarded-Proto`) or a VPN.
+**Clients** (sidebar → *Clients*):
 
-`AUTH=off` removes the sign-in, and the users with it.
+1. **Add client:** business name, username and a password. Their sign-in is **off** until you switch it on, so accounts can be prepared now and handed out later. They choose their own password at the first sign-in.
+2. **Connector setup:** shows the dashboard address (and, only as a fallback, the client's **own connection key**). On their PC, Tally Connector signs in with **the same username and password as the dashboard** (once they have chosen their own password there), so every client uses the same Setup file and the same address, and only the sign-in differs. A client's own key still works for connectors that were set up with it.
+3. **Open** shows their dashboard in your browser tab, with a *Client: …* label in the top bar. What you enter there goes into their books. Other tabs are not affected.
+
+**Separation.** Each client runs as a separate copy of the dashboard, with its own process and its own database in `<data folder>/clients/<id>/` (back these up too). The copy listens only on the dashboard's own computer and answers only requests the main dashboard passes on after checking the sign-in. *Remove client* ends their sign-in and connector key and keeps their data folder. A client's log is `dashboard.log` in that folder.
+
+**Before you have many clients, or give them access over the internet**
+
+- Each client copy used about 260-290 MB of memory in testing. Plan the server's memory accordingly.
+- Each client uses three local ports from `CLIENT_PORT_BASE` (4600, then 4603, 4606 …).
+- Passwords and connection keys cross the network with every sign-in and sync. Outside your own network, put the dashboard behind **HTTPS** (a reverse proxy that sends `X-Forwarded-Proto`) or a VPN.
+- A client's copy does not send through the WhatsApp Business API (Send opens WhatsApp Web), so nothing goes out from your number on their behalf.
+
+`AUTH=off` removes the sign-in, and the client accounts and users with it.
 
 ### Users and permissions
 
 | Level | Who | What they can do |
 | --- | --- | --- |
-| Super admin | whoever supplies the dashboard | Runs the product, not the business: connection status, app version, how many users the administrator may add, and a new password for an administrator who is locked out. Sees the books only during support access |
+| Super admin | whoever supplies the dashboard | Runs the product, not the business: connection status, app version, *Clients*, how many users the administrator may add, and a new password for an administrator who is locked out. Sees the books only during support access |
 | Administrator | the business | Everything in their dashboard, and adds, edits, switches off and deletes users |
 | User | their staff | What their access type allows |
 
-**Super admin.** There is none until a password for one is configured, and no default password exists. The configured password is used for the first sign-in only: the super admin then has to choose their own, which stays until a different one is configured (also the way back in if it is forgotten). Either set `SUPER_ADMIN_PASSWORD` in `.env` and restart, or build the installer with `npm run installer -- --super-password "..."` (only a hash goes into the setup). The username is `superadmin` unless `SUPER_ADMIN_USERNAME` (or `--super-user`) says otherwise. Without a super admin the administrator may add any number of users.
+**Super admin.** There is none until a password for one is configured, and no default password exists. The configured password is used for the first sign-in only: the super admin then has to choose their own, which stays until a different one is configured (also the way back in if it is forgotten). Either set `SUPER_ADMIN_PASSWORD` in `.env` and restart, or build the installer with `npm run installer -- --super-password "..."` (only a hash goes into the setup). The username is `superadmin` unless `SUPER_ADMIN_USERNAME` (or `--super-user`) says otherwise. Without a super admin the administrator keeps the *Clients* screen and may add any number of users.
 
-**Support access.** By default the super admin sees none of the business's figures, customers or staff. The administrator can switch on **Allow support access** (under *Users*): for 24 hours the super admin can then look at everything, read-only. It can be switched off at any time. When the super admin resets the administrator's password, the administrator is told at their next sign-in. Tell the business that the support account exists.
+**Support access.** By default the super admin sees none of the business's figures, customers or staff. The administrator can switch on **Allow support access** (under *Users*): for 24 hours the super admin can then look at everything, read-only. It can be switched off at any time. When the super admin resets the administrator's password, the administrator is told at their next sign-in. Tell the business that the support account exists. This covers the dashboard's own books only: whoever manages the clients (the super admin when there is one) can always open a client's dashboard and see and change everything in it, so tell each client that.
 
 **Users** (the people icon in the top bar, or account menu → *Users & permissions*):
 
@@ -312,21 +328,22 @@ The dashboard normally calls TallyPrime itself (`TALLY_URL`), which only works w
 dashboard  <--- (the connector calls out and waits here) ---  Tally Connector  ---> TallyPrime (localhost:9000)
 ```
 
-The dashboard asks for something (a sync, an invoice to save, a ledger to create); the connector takes the request, sends it to the local TallyPrime and carries the answer back. Only the transport changes: reading, writing, retrying and the "N to send to TallyPrime" queue all work as described above.
+The dashboard asks for something (a sync, an invoice to save, a bank-statement line); the connector takes the request, sends it to the local TallyPrime and carries the answer back. Only the transport changes: reading, writing, retrying and the "N to send to TallyPrime" queue all work as described above.
 
 **Set it up (three steps)**
 
 1. **Dashboard:** put `TALLY_VIA=connector` in `.env` and start it. It prints a **connection key** (`XXXX-XXXX-XXXX-XXXX`) and keeps it in `<data folder>/connector-key.txt`. Set `CONNECTOR_KEY` to choose your own.
-2. **Build the setup** (on Windows): `npm run connector-installer` gives `installer/out-connector/TallyConnector-Setup.exe` (about 33 MB, nothing to install first, no administrator rights). To make one that is **already connected**, so nobody has to type anything: `npm run connector-installer -- --url http://192.168.1.10:4000 --key XXXX-XXXX-XXXX-XXXX`. The key is then inside that file: treat it like a password.
-3. **Tally PC:** double-click the setup. It installs for the current user into `%LOCALAPPDATA%\TallyConnector`, adds a **Tally Connector** icon to the Desktop, starts by itself when Windows starts, and opens its window. If the setup was not made with the address and key, type them there once and press **Connect**. TallyPrime must be open with the company loaded and its server on (F1 > Settings > Connectivity > Client/Server configuration > *Both*, port 9000), exactly as in [Connect to a real TallyPrime](#connect-to-a-real-tallyprime).
+2. **Build the setup** (on Windows): `npm run connector-installer -- --url https://dashboard.example.com` gives `installer/out-connector/TallyConnector-Setup.exe` (about 33 MB, nothing to install first, no administrator rights). It knows the address, so **one file serves every client**: each types their dashboard username and password. Without `--url` they type the address too. To make one that is **already connected** to a single Tally, so nobody types anything, add `--key XXXX-XXXX-XXXX-XXXX` (the key is then inside that file: treat it like a password).
+3. **Tally PC:** double-click the setup. It installs for the current user into `%LOCALAPPDATA%\TallyConnector`, adds a **Tally Connector** icon to the Desktop, starts by itself when Windows starts, and opens its window. There, sign in once with the dashboard username and password and press **Connect** (the dashboard hands the connector that client's key; the password is not kept). The sign-in is refused until the person has chosen their own password in the browser, and it works for a client, for the people they gave Admin Rights, and, for a dashboard with no clients of its own, its administrator. TallyPrime must be open with the company loaded and its server on (F1 > Settings > Connectivity > Client/Server configuration > *Both*, port 9000), exactly as in [Connect to a real TallyPrime](#connect-to-a-real-tallyprime).
 
 **The window** (an Edge or Chrome app window; closing it does not stop the connector)
 
 | Page | What it shows |
 | --- | --- |
-| My Companies | "Your TallyPrime is Connected / Disconnected" with the reason in words, the companies open in TallyPrime (GSTIN, last synced, status, number of ledgers) and **Manually Sync Now** |
-| Settings | Dashboard address and key, TallyPrime's address and port, **Sync Interval (m)**, **Auto Sync** (the dashboard reads TallyPrime on that timer, or only on *Sync Now*) and **Reverse Sync** (lets the dashboard write into TallyPrime; off = read only, and a write is refused with the reason) |
-| Support | A live checklist, the steps if TallyPrime does not answer, and recent activity |
+| My Companies | "Your Tally is Connected / not Connected" with the reason in words, and the companies you add with **Add Companies** (from those open in TallyPrime): GSTIN, last synced, status (with a filter), number of ledgers, **Choose Path** (the company's TallyPrime data folder, for backups) and remove. The first company in the list is the one the dashboard reads (one per connection key); with none added it reads TallyPrime's active company. **Manually Sync Now** opens the 4-step connectivity checklist when TallyPrime or the dashboard is not answering |
+| Settings | TallyPrime's IP and port, **Sync Interval (m)**, **Auto Sync** and **Reverse Sync** (lets the dashboard write into TallyPrime; off = read only). *Advance Settings:* **ZIP Sync** (answers are gzipped on the way to the dashboard; on by default), **Delay Time (ms)** (0 = requests go to TallyPrime together; more = one at a time with that pause, for a slow TallyPrime), **Tally Backup** (daily) and **Select Drive**. Then the dashboard address and key |
+| Support | A live checklist, the 4 connectivity steps with what the connector sees now, and recent activity |
+| Tally Backup | A zip of each company's data folder in `<drive>\TallyConnectorBackup\<company>\`, made with Windows' own `tar.exe`; the newest 7 are kept. **Back up now** any time; with Tally Backup on, once a day by itself. TallyPrime may lock the files of an open company: the backup then says to close that company and try again |
 
 The window runs on `http://127.0.0.1:47600` (this PC only; `TC_UI_PORT` changes it). It never shows the key again after it is saved.
 
@@ -342,7 +359,7 @@ Settings are in `%LOCALAPPDATA%\TallyConnector\data\config.json` (it holds the k
 Limits to know about:
 
 - **Use HTTPS when the dashboard is not on your own network.** The key is what protects this link, and over plain `http://` on the internet the key, the passwords and your books can be read in transit. Put the dashboard behind an HTTPS address, or a VPN.
-- **One connector per key.** Two connectors with the same key would take each other's requests.
+- **One connector per key.** Two connectors with the same key would take each other's requests, and signing in as the same client from two PCs hands both the same key. For several Tally PCs, add each as a [client](#sign-in-and-clients): every client has its own sign-in and key.
 - The setup is **not code-signed**: Windows SmartScreen shows "Windows protected your PC" (*More info → Run anyway*).
 - Only tried against the built-in mock Tally. The company list and ledger count in the window are plain TDL collections; check them against the client's real TallyPrime, and run `npm run verify-tally` against a test company first (that script calls TallyPrime directly, so run it on the Tally PC with `TALLY_VIA` unset).
 - The window needs Microsoft Edge or Chrome (Windows 10 and 11 have Edge); without one it opens in the default browser instead.
@@ -355,8 +372,10 @@ Set these as environment variables or in `.env`:
 | --- | --- | --- |
 | `TALLY_VIA` | `direct` | `connector` = reach TallyPrime through the [Tally Connector](#tally-connector-when-the-dashboard-cannot-reach-the-tally-pc) on the Tally PC instead of calling `TALLY_URL` |
 | `CONNECTOR_KEY` | *(made on first start)* | The key the connector must present. Empty = one is made and saved in `<data>/connector-key.txt` |
-| `AUTH` | `on` | `off` removes the sign-in and the users |
+| `AUTH` | `on` | `off` removes the sign-in and the client accounts |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | `admin`, *(random, in `<data>/admin-login.txt`)* | The administrator sign-in. A set `ADMIN_PASSWORD` is applied on every start |
+| `CLIENT_PORT_BASE` | `4600` | Each client's own dashboard takes three local ports from here up |
+| `TRUST_PROXY` | `loopback` | Whose word to take about who is calling. The default trusts a program on the same PC (a Cloudflare tunnel, nginx), so the sign-in limit counts each visitor on their own and not the tunnel. `false` = the dashboard is reached directly; a number or address for a proxy on another machine |
 | `LISTEN_HOST` | *(all addresses)* | `127.0.0.1` accepts connections from this computer only |
 | `TALLY_URL` | `http://localhost:9000` | TallyPrime HTTP endpoint |
 | `TALLY_COMPANY` | *(empty)* | Company to read and write (`SVCURRENTCOMPANY`); empty = Tally's active company |
@@ -365,6 +384,7 @@ Set these as environment variables or in `.env`:
 | `TALLY_SALES_RETURN_LEDGER`, `TALLY_PURCHASE_RETURN_LEDGER` | `Sales Returns`, `Purchase Returns` | The same for credit notes and debit notes |
 | `TALLY_CASH_LEDGER`, `TALLY_BANK_LEDGER` | `Cash`, *(empty)* | Where cash receipts and other receipts go. Empty bank = the first ledger under Bank Accounts |
 | `TALLY_GODOWN`, `TALLY_POST_GST` | `Main Location`, `off` | Godown used on stock vouchers; `on` also sends the GST rate of a new stock item |
+| `TALLY_SUSPENSE_LEDGER` | `Suspense` | The ledger bank statement lines go to when you choose to post them without one. Created under Suspense A/c if missing |
 | `SYNC_INTERVAL_MS` | `15000` | Poll interval while connected |
 | `TALLY_TIMEOUT_MS` | `20000` | Timeout per Tally request |
 | `PORT` | `4000` | Connector API port (the Vite proxy follows it) |
@@ -405,6 +425,7 @@ The sync works both ways. What TallyPrime holds is read into the dashboard every
 | Stock Journal | A **Stock Journal**: the source item consumed, the destination item produced |
 | Ledger | A ledger master: group, GSTIN, phone and opening balance (bill-wise for debtors and creditors) |
 | Stock Item | A stock item master with its opening quantity, rate and value. Its unit and stock group are created first if they are missing. The GST rate is only sent with `TALLY_POST_GST=on` |
+| Bank statements | One **Receipt**, **Payment** or **Contra** voucher per transaction, when the statement is approved (see *Bank statements* below) |
 | Customer contacts and payment term | Saved in *Set Contact Details* or *Advanced settings*: written onto the customer's **ledger** as its email, CC emails, mobile and second phone number (the primary contact first) and its default credit period. Only contacts someone saved are sent, never the invented demo ones, and nothing is ever blanked in TallyPrime. The same retry and *N to send* handling as entries applies |
 
 **What an entry says about itself**
@@ -412,6 +433,14 @@ The sync works both ways. What TallyPrime holds is read into the dashboard every
 - **Posted**: TallyPrime has it. Editing it changes it there too (a voucher is *altered*, a master is *altered*, renames included). Deleting it removes it there first: a voucher is *cancelled* (TallyPrime keeps its number), a ledger or stock item is *deleted*. If TallyPrime will not let it go, for example a ledger that has vouchers, you are asked whether to remove only the dashboard's copy.
 - **Error**: TallyPrime answered and refused. Its reason is shown in the dialog (the form stays open so you can fix it) and when you hover over the chip. Save again to send it again.
 - **Not synced**: saved here but not in TallyPrime. Either TallyPrime could not be reached, in which case it is tried again by itself after each successful sync (up to 6 times), or it was never sent (sample entries, or `TALLY_WRITE=off`). The top bar shows **N to send to TallyPrime**; click it to send them all (ledgers and stock items first).
+
+**Bank statements.** *Banking To Tally* reads an uploaded statement (.xls, .xlsx or .csv, up to 10 MB) into its transactions and posts them line by line.
+
+- **Reading:** the header row is found by its words (Date, Narration, Withdrawal, Deposit, Balance, or one Amount column with Dr/Cr), so no bank has to be chosen. Dates are read day first, the order of a statement that lists the newest line first is turned around, wrapped narrations are joined, and the running balance is checked: if it only adds up with withdrawals and deposits swapped, they are swapped back and you are told. A file with no transactions table is refused with the reason.
+- **Suggesting a ledger for every line**, never applying it: a payee you posted before is remembered; an invoice or bill number in the narration names the customer or supplier and what it settles; the words of a customer, supplier or other ledger name in the narration (UPI, NEFT, RTGS and IMPS jargon is ignored, `&` and `AND` are the same, a name cut short by the bank still matches, an ambiguous name gets no guess); bank charges, interest and cash deposits or withdrawals; and, weakest, an amount that is exactly one open bill. Each suggestion says why, and you accept it per line or with *Use N suggestions*. Suggestions come from TallyPrime's ledgers and open bills as of the last sync.
+- **Reviewing:** choose the bank ledger (the account's name or last four digits are matched against TallyPrime's bank ledgers), choose or change a ledger per line, untick a line to skip it, or tick *Post lines without a ledger to Suspense* (a ledger called `Suspense`, created if needed; `TALLY_SUSPENSE_LEDGER`). A line that is in an earlier statement (the same file again, or an overlapping period) is skipped and says where it is. A line with the same date and amount as a voucher already in TallyPrime is flagged *Looks like Receipt 12 already in TallyPrime*, with a button to skip those.
+- **Posting:** *Approve & post* sends each ticked line as a **Receipt** (money in), a **Payment** (money out) or a **Contra** (the other ledger is Cash or a bank account), numbered `DB-BR-0001`, `DB-BP-0001`, `DB-BC-0001`. A customer or supplier line settles the invoices or bills it names ("Agst Ref") and puts the rest on account. A line TallyPrime refuses is marked with its reason and the others still go; fix it and post again. If TallyPrime cannot be reached the run stops, the statement shows under **Approved**, and the lines are sent by themselves once it answers. A line posted once is never posted twice, and what you confirmed is remembered for the next statement.
+- Deleting a statement removes it and its transactions from the dashboard only; vouchers already posted stay in TallyPrime.
 
 **Rules worth knowing**
 
@@ -429,7 +458,7 @@ npm run verify-tally -- --company "Name of the open test company"
 
 It uses the same code the dashboard writes with, against the TallyPrime in `TALLY_URL`. It creates a few records named `ZZ Verify ...` and one voucher of every kind the dashboard sends, reads each back from TallyPrime, changes it, cancels it and deletes the records again, and prints PASS or FAIL for each step with TallyPrime's own message. It refuses to run unless `--company` names the open company exactly, and it leaves the Sales, Purchase, Sales Returns and Purchase Returns ledgers in place if it had to create them. `--date YYYY-MM-DD` sets the voucher date (it must be inside the company's books) and `--keep` leaves the test records for you to look at. TallyPrime writes what it rejected to `Tally.imp` in its folder.
 
-Pieces that follow TallyPrime's documentation but are untested against a real one, and are exactly what the self-check settles: cancelling a voucher, deleting a master, the stock vouchers (orders, notes, stock journal; the company needs order processing and delivery / receipt notes switched on in TallyPrime's features), bank allocations on receipts, the GST rate on stock items, and the credit-period tag used for a customer's payment term (the email and mobile tags are documented; the self-check prints whether the credit period reads back).
+Pieces that follow TallyPrime's documentation but are untested against a real one, and are exactly what the self-check settles: cancelling a voucher, deleting a master, the stock vouchers (orders, notes, stock journal; the company needs order processing and delivery / receipt notes switched on in TallyPrime's features), bank allocations on receipts, the GST rate on stock items, and the credit-period tag used for a customer's payment term (the email and mobile tags are documented; the self-check prints whether the credit period reads back). Reading bank statements was tested on files made to look like HDFC, ICICI and SBI exports (.xls, .xlsx and .csv), not on real ones: check the first upload from each bank before posting it.
 
 ## Tally data sources
 
@@ -456,6 +485,7 @@ Tally signs debit balances as negative. The parser accepts dates as `1-Apr-25`, 
 | --- | --- |
 | `GET /api/health` | Liveness check and whether Tally is connected |
 | `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/password` | Sign-in. Everything else below needs the session cookie, except health, the WhatsApp webhook and the connector's routes |
+| `GET/POST /api/admin/clients`, `PATCH/DELETE /api/admin/clients/:id`, `POST /api/admin/clients/:id/new-key` | Client accounts (administrator only). The administrator reads a client's dashboard by sending `X-Workspace: <client id>` with any other request |
 | `GET /api/status` | Connection status: `connected`, `company`, `lastSyncAt`, `lastError`, `durationMs`, `outbox`: `{ enabled, waiting, failed }`, the entries not in TallyPrime yet and the ones it refused, and `connector`: `{ enabled, online, lastSeenAt, version, host, tallyReachable, reverseSync }` (with `TALLY_VIA=connector`) |
 | `GET /api/agent/hello`, `GET /api/agent/poll`, `POST /api/agent/jobs/:id/result`, `POST /api/agent/sync` | Used by the Tally Connector only; every call needs `Authorization: Bearer <connection key>` (401 otherwise, 404 when `TALLY_VIA` is not `connector`). `poll` is a long poll that hands over the requests for TallyPrime, `result` returns TallyPrime's answer, `sync` is the connector's "Sync Now" |
 | `POST /api/sync` | Sync with Tally now (502 if Tally fails) |
@@ -469,11 +499,15 @@ Tally signs debit balances as negative. The parser accepts dates as `1-Apr-25`, 
 | `GET /api/purchases` | Purchase bills (open and paid, each with its payment numbers), the open ones by supplier, totals, the payables timeline, month-end receivables vs payables, and suppliers that are also customers (`setOff`) |
 | `GET /api/payments` | Payment vouchers of the last 12 months with the bills each settled |
 | `GET /api/debit-notes` | Debit notes of the last 12 months with balance, status (`open` / `closed`) and reference |
-| `GET /api/entries?kind=` | Entries made on the Create Entries screens, newest first (`kind`: invoice, sales-order, ledger, purchase-bills, purchase-order, debit-note, credit-note, delivery-note, receipt-note, stock-item, contra, stock-journal, receipts, journals) |
+| `GET /api/entries?kind=` | Entries made on the Create Entries screens, newest first (`kind`: invoice, sales-order, ledger, purchase-bills, bank-statements, purchase-order, debit-note, credit-note, delivery-note, receipt-note, stock-item, contra, stock-journal, receipts, journals) |
 | `POST /api/entries` | Save an entry `{ kind, party, date, amount, number?, narration?, channel?, details? }` and send it to TallyPrime (201). The answer is the entry with its `status` (`posted`, `error` with `tallyError`, or `not_synced`), its voucher `number` and `tallyId`. `details` holds the fields of that kind, such as a journal's `dr` and `cr` ledgers. 400 with the reason when a field is missing or wrong |
 | `PUT /api/entries/:id` | Change an entry (only the fields sent) and send the change: alters it in TallyPrime when it is there. A purchase bill's `status` can be set to `review` or `approved` (approving sends it); no other status can be set from here |
 | `DELETE /api/entries/:id` | Delete an entry, and from TallyPrime first when it is there (502 with `canForce` if TallyPrime refuses). `?force=1` removes only the dashboard's copy |
 | `POST /api/entries/:id/send` | Send an entry to TallyPrime again, for example after fixing what it refused |
+| `POST /api/bank-statements?name=` | Upload a statement: the raw file as the body (`application/octet-stream`, up to 10 MB). It is read into transactions and saved as a statement entry (201), or refused with the reason (422). Lines that are already in an earlier statement start out skipped |
+| `GET /api/bank-statements/:id` | A statement with its lines, the ledger suggested for each (`suggestion`: `ledger`, `confidence`, `reason`, `invoices`), whether each looks already entered in TallyPrime (`hint`), the ledgers and bank ledgers to choose from |
+| `PUT /api/bank-statements/:id` | Save choices: `{ bank?, suspense?, lines: [{ id, ledger?, invoices?, skip? }] }`. A posted line cannot be changed |
+| `POST /api/bank-statements/:id/post` | Save the choices, approve the statement and send its lines to TallyPrime: `{ statement, view }`. 400 when the bank ledger is missing, nothing is left to post, or a line has no ledger and Suspense is not on |
 | `POST /api/entries/send-pending` | Send everything not in TallyPrime yet (optionally `{ kind }`), ledgers and stock items first: `{ tried, sent, failed, waiting, firstError }` |
 | `GET /api/entries/options` | What the forms suggest: customers (with their Tally group), suppliers, every ledger in TallyPrime, the open invoices of each customer, stock items and groups, and `tallyWrite` (whether sending is on) |
 | `POST /api/customers/update` | Change a customer's CRM stage or account manager: `{ party, stage?, manager? }` |
@@ -504,16 +538,19 @@ mock-tally/   server.js (HTTP + XML protocol), data.js (seeded demo books), impo
 mock-whatsapp/ server.js (simulated WhatsApp Business API that sends signed delivery receipts)
               (mock-tally also has demo helpers: POST /__mock/invoice books a new invoice, /__mock/receipt a payment, /__mock/reset restores the books)
 server/       index.js (routes, SSE), config.js
-  auth/       http.js (sign-in in front of the API), accounts.js (accounts and sessions), passwords.js
+  auth/       http.js (sign-in in front of the API, client admin routes), accounts.js (accounts and sessions), passwords.js
+  clients/    instances.js (one dashboard per client: starts them, passes requests on to them)
   agent/      bridge.js (the link to the Tally Connector: connection key, request queue, long poll)
   tally/      requests.js (XML envelopes), client.js (HTTP + parsing, imports), parse.js, post.js (entries, bank lines and customer details -> vouchers and masters, and sending them)
   services/   sync.js (polling, snapshot, events), metrics.js (dashboard maths), insights.js (dashboard sections below the priorities),
               views.js (Collection Center, Invoices, Receipts and Ledgers data),
               entries.js (Create Entries: what each kind may hold, checking what the browser sends, the lists the forms suggest),
-              outbox.js (sends entries to TallyPrime, records the outcome, retries after a sync, deletes there too),
+              outbox.js (sends entries to TallyPrime, records the outcome, retries after a sync, deletes there too; posts a statement line by line),
+              bankStatement.js (reads .xls / .xlsx / .csv statements into transactions), bankMatch.js (suggests a ledger per line), bankStatements.js (upload, review data, saving choices, posting),
               whatsapp.js (WhatsApp Cloud API: send a message, verify and apply delivery receipts),
               autoReminders.js (the automatic payment reminders: dates, scheduler, sending)
-  store/      db.js (follow-ups, communication log, contacts, CRM stages, settings, snapshots), pg.js (Postgres connection and tables)
+  store/      db.js (follow-ups, communication log, contacts, CRM stages, settings, snapshots), pg.js (Postgres connection and tables),
+              bank.js (the transactions of bank statements and the payee rules; the sample statements' transactions)
 scripts/      verify-tally.js (`npm run verify-tally`: checks every kind of write against a test company in TallyPrime), dev-db.js (development Postgres for `npm run dev`), run-all.js (database + dashboard in one process, for the installed app), setup.js (the installer's wizard)
 installer/    build.mjs (`npm run installer`), SetupStub.cs (the Setup.exe, shared with the connector's), Install.bat, win/ (start, stop, open, uninstall scripts and the client's readme),
               build-connector.mjs (`npm run connector-installer`), connector-win/ (the same for the Tally Connector)
@@ -523,8 +560,8 @@ client/src/   App.jsx, auth.jsx (sign-in), lib.js (API, formatting, live data, r
   components/ Sidebar, PromoCarousel, ui.jsx (WhatsApp/SMS icons, sortable headers,
               pagination, date range, popover), TopBar.jsx, SendModals.jsx + CollectionModals.jsx (Send on WhatsApp/SMS, add task, history,
               contacts and reminder settings, tax invoice viewer), Ticks.jsx (delivered / read ticks and notification)
-  pages/      Dashboard, CollectionCenter, Invoices, Receipts, Ledgers, Entries (the 14 Create Entries pages), Purchases, StockItems, Placeholder
-  entries/    config.js (the fields of each entry form); components/EntryForm.jsx is the dialog; entries.css
+  pages/      Dashboard, CollectionCenter, Invoices, Receipts, Ledgers, Entries (the 14 Create Entries pages), Purchases, Banking, StockItems, Clients, Placeholder
+  entries/    config.js (the fields of each entry form); components/EntryForm.jsx is the dialog; components/StatementReview.jsx reviews a bank statement; entries.css
 ```
 
 ## Production next steps

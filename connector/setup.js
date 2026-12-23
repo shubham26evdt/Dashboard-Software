@@ -41,7 +41,7 @@ if (url) fill.dashboardUrl = url;
 if (key) fill.key = key;
 if (Object.keys(fill).length) store.set(fill);
 const linked = Boolean(store.get().dashboardUrl && store.get().key);
-say(linked ? `  Dashboard: ${store.get().dashboardUrl}` : '  The dashboard address and key are asked for in the window that opens next.');
+say(linked ? `  Dashboard: ${store.get().dashboardUrl}` : store.get().dashboardUrl ? `  Dashboard: ${store.get().dashboardUrl}. Your username and password are asked for in the window that opens next.` : '  The dashboard address, username and password are asked for in the window that opens next.');
 
 // ------------------------------------------------------------------- TallyPrime
 const tallyUrl = store.tallyUrl();

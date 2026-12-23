@@ -549,3 +549,14 @@
     gap: 16px;
   }
 }
+
+@media (max-width: 640px) {
+  .pay-tools {
+    flex-wrap: wrap;
+  }
+
+  .pay-tools .sl-search {
+    flex: 1 1 100%;
+    width: auto;
+  }
+}

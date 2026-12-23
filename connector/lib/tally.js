@@ -43,6 +43,20 @@ export async function post(url, xml, timeoutMs) {
   return Buffer.from(await res.arrayBuffer());
 }
 
+/**
+ * Points a request from the dashboard at one company (the first one added on My Companies). A request that already
+ * names its company is left alone, so a company chosen in the dashboard's own settings always wins.
+ */
+export function withCompany(xml, company) {
+  if (!company || /<SVCURRENTCOMPANY\b/i.test(xml)) return xml;
+  const tag = `<SVCURRENTCOMPANY>${escapeXml(company)}</SVCURRENTCOMPANY>`;
+  if (/<STATICVARIABLES>/i.test(xml)) return xml.replace(/<STATICVARIABLES>/i, (m) => m + tag);
+  // Masters are imported with a REQUESTDESC, vouchers and reports with a DESC.
+  if (/<\/REQUESTDESC>/i.test(xml)) return xml.replace(/<\/REQUESTDESC>/i, (m) => `<STATICVARIABLES>${tag}</STATICVARIABLES>${m}`);
+  if (/<DESC>/i.test(xml)) return xml.replace(/<DESC>/i, (m) => `${m}<STATICVARIABLES>${tag}</STATICVARIABLES>`);
+  return xml;
+}
+
 const text = (buffer) => (buffer[0] === 0xff && buffer[1] === 0xfe ? buffer.subarray(2).toString('utf16le') : buffer.toString('utf8'));
 
 const collection = (name, type, fetchFields, company) =>

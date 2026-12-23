@@ -2,16 +2,35 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 // ------------------------------------------------------------------- API
 
-/** Fired when the server says this browser is no longer signed in. */
+// The administrator can look at a client's dashboard. Which one is remembered per browser tab and sent with
+// every request, so what a tab shows and what it writes to are always the same client.
+const WORKSPACE_KEY = 'td-workspace';
+export const workspaceId = () => sessionStorage.getItem(WORKSPACE_KEY) || '';
+export function setWorkspaceId(id) {
+  if (id) sessionStorage.setItem(WORKSPACE_KEY, id);
+  else sessionStorage.removeItem(WORKSPACE_KEY);
+}
+const workspaceHeader = () => (workspaceId() ? { 'X-Workspace': workspaceId() } : {});
+
+/** Fired when the server says this browser is no longer signed in, or the client being shown is gone. */
 export const SIGNED_OUT_EVENT = 'td:signed-out';
+/** Another account has signed in on this browser: this tab must not carry on as it. */
+export const REPLACED_EVENT = 'td:replaced';
+/** The account this tab is showing, sent with every request so the server can tell when it is no longer the one signed in. */
+let signedInAs = '';
+export const setSignedInAs = (username) => {
+  signedInAs = username;
+};
 function noticeSignedOut(data) {
-  if (data?.signedOut) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+  if (data?.replaced) window.dispatchEvent(new Event(REPLACED_EVENT));
+  if (data?.noSuchClient) setWorkspaceId('');
+  if (data?.signedOut || data?.noSuchClient) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : {},
+    headers: { ...workspaceHeader(), ...(signedInAs && { 'X-Signed-In-As': signedInAs }), ...(body && { 'Content-Type': 'application/json' }) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => null);
@@ -61,6 +80,29 @@ export const updateEntry = (id, changes) => api(`/entries/${encodeURIComponent(i
 export const deleteEntry = (id, { force = false } = {}) => api(`/entries/${encodeURIComponent(id)}${force ? '?force=1' : ''}`, { method: 'DELETE' });
 /** Sends one entry to TallyPrime (again). Resolves to the entry, with its new status. */
 export const sendEntryToTally = (id) => api(`/entries/${encodeURIComponent(id)}/send`, { method: 'POST' });
+// Bank statements (Banking To Tally): a file is read into transactions, each gets a ledger, and posting sends them to TallyPrime.
+/** Uploads a statement file (.xls, .xlsx, .csv). Resolves to the new statement; rejects with the reason it could not be read. */
+export async function uploadStatement(file) {
+  const res = await fetch(`/api/bank-statements?name=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { ...workspaceHeader(), 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    noticeSignedOut(data);
+    const error = new Error(data?.error || `Upload failed (HTTP ${res.status})`);
+    error.status = res.status;
+    throw error;
+  }
+  return data;
+}
+export const getStatement = (id) => api(`/bank-statements/${encodeURIComponent(id)}`);
+/** Saves the choices made so far: { bank?, suspense?, lines: [{ id, ledger?, invoices?, skip? }] }. */
+export const saveStatement = (id, body) => api(`/bank-statements/${encodeURIComponent(id)}`, { method: 'PUT', body });
+/** Saves the choices and sends the statement's lines to TallyPrime. Resolves to { statement, view }. */
+export const postStatement = (id, body) => api(`/bank-statements/${encodeURIComponent(id)}/post`, { method: 'POST', body });
+
 /** Sends every entry that is not in TallyPrime yet. Resolves to { tried, sent, failed, waiting, firstError }. */
 export const sendPendingToTally = (kind) => api('/entries/send-pending', { method: 'POST', body: kind ? { kind } : {} });
 
@@ -307,7 +349,7 @@ let source = null;
 
 function ensureEventSource() {
   if (source || typeof EventSource === 'undefined') return;
-  source = new EventSource('/api/events');
+  source = new EventSource(workspaceId() ? `/api/events?workspace=${encodeURIComponent(workspaceId())}` : '/api/events');
   for (const type of ['dashboard', 'status', 'whatsapp']) {
     source.addEventListener(type, (event) => {
       let data = null;

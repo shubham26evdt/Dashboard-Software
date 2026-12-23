@@ -20,7 +20,7 @@ export default function Placeholder({ path }) {
             <p className="soon">Not built yet</p>
             {entry.item.blurb && <p className="muted">{entry.item.blurb}</p>}
             {entry.item.note && <p className="muted placeholder-note">{entry.item.note}</p>}
-            <p className="muted placeholder-note">Live TallyPrime data already runs the Dashboard, Collection Center, Sales, Purchases and Stock Items, and Create Entries keeps what you enter in the dashboard.</p>
+            <p className="muted placeholder-note">Live TallyPrime data already runs the Dashboard, Collection Center, Sales, Purchases and Stock Items, and Create Entries and Banking To Tally keep what you enter in the dashboard.</p>
           </>
         ) : (
           <p className="muted">{`There is no page at “#/${path}”.`}</p>

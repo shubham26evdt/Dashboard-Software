@@ -13,6 +13,21 @@ export function teamRouter(accounts, { listening }) {
   );
   router.use(express.json({ limit: '20kb' }));
 
+  /** Whose users this request is about: '' for this dashboard, or a client account's id. */
+  router.use((req, res, next) => {
+    const { account } = req.signedIn;
+    if (account.role === 'client') req.ownerId = account.id;
+    else if (account.role === 'user') req.ownerId = account.ownerId;
+    else {
+      const viewing = accounts.canManageClients(account) ? accounts.getClient(req.get('x-workspace')) : null;
+      req.ownerId = viewing?.id ?? '';
+    }
+    next();
+  });
+
+  /** The business's own account: the administrator here, or the client account of a client's dashboard. */
+  const owner = (ownerId) => (ownerId ? accounts.getClient(ownerId) : accounts.adminAccount());
+
   const isProvider = (req) => req.signedIn.account.role === 'superadmin';
   const NOT_YOURS = 'Users are managed by the admin of this dashboard.';
 
@@ -23,7 +38,7 @@ export function teamRouter(accounts, { listening }) {
     return {
       id: a.id,
       email: a.username,
-      name: a.role === 'superadmin' ? 'Super admin' : a.name,
+      name: a.role === 'user' ? a.name : a.role === 'superadmin' ? 'Super admin' : a.name,
       role: a.role,
       access: a.role === 'user' ? a.access : 'admin',
       status: a.mustChange ? 'Pending' : 'Confirmed',
@@ -31,35 +46,37 @@ export function teamRouter(accounts, { listening }) {
       devices: accounts.devicesOf(a.id, listening()),
       self,
       // The super admin only helps the business's own account back in; its staff are the admin's to manage.
-      canEdit: isSuper ? a.role === 'admin' : a.role === 'user' && !self,
+      canEdit: isSuper ? a.role === 'admin' || a.role === 'client' : a.role === 'user' && !self,
       canDelete: !isSuper && a.role === 'user' && !self,
-      canSignOut: self || (isSuper ? a.role === 'admin' : a.role === 'user'),
+      canSignOut: self || (isSuper ? a.role === 'admin' || a.role === 'client' : a.role === 'user'),
     };
   }
 
   /** The account a request names, if this person may act on it. */
   function target(req) {
-    const user = accounts.getUser(req.params.id);
+    const user = accounts.getUser(req.params.id, req.ownerId);
     if (user) return user;
-    const business = accounts.adminAccount();
+    const business = owner(req.ownerId);
     if (business?.id === req.params.id) return business;
     return null;
   }
 
   async function list(req) {
-    const until = await accounts.supportUntil();
+    const until = await accounts.supportUntil(req.ownerId);
     const provider = isProvider(req);
-    // Without support access the super admin gets the number of users, not who they are.
-    const rows = [accounts.adminAccount(), ...(provider && !until ? [] : accounts.listUsers())];
-    const limit = await accounts.slotLimit();
+    // Without support access the super admin gets the number of users, not who they are. A client's dashboard is
+    // always open to them, so there is nothing to switch there.
+    const closed = provider && !until && !req.ownerId;
+    const rows = [owner(req.ownerId), ...(closed ? [] : accounts.listUsers(req.ownerId))];
+    const limit = await accounts.slotLimit(req.ownerId);
     return {
       users: rows.filter(Boolean).map((a) => view(a, req)),
-      slots: { used: accounts.listUsers().length, limit },
+      slots: { used: accounts.listUsers(req.ownerId).length, limit },
       canSetSlots: provider,
       canInvite: !provider,
       // Only there when there is a super admin to let in.
-      support: accounts.superAccount() ? { until, hours: accounts.SUPPORT_HOURS } : null,
-      passwordResetAt: await accounts.resetNotice(),
+      support: accounts.superAccount() && !req.ownerId ? { until, hours: accounts.SUPPORT_HOURS } : null,
+      passwordResetAt: await accounts.resetNotice(req.ownerId),
     };
   }
 
@@ -67,18 +84,18 @@ export function teamRouter(accounts, { listening }) {
 
   router.put('/support', route(async (req, res) => {
     if (isProvider(req)) return res.status(403).json({ error: 'Only the admin can allow support access.' });
-    await accounts.setSupport(req.body?.on === true);
+    await accounts.setSupport(req.ownerId, req.body?.on === true);
     res.json((await list(req)).support);
   }));
 
   router.post('/reset-seen', route(async (req, res) => {
-    if (!isProvider(req)) await accounts.clearResetNotice();
+    if (!isProvider(req)) await accounts.clearResetNotice(req.ownerId);
     res.json({ ok: true });
   }));
 
   router.post('/users', route(async (req, res) => {
     if (isProvider(req)) return res.status(403).json({ error: NOT_YOURS });
-    const user = await accounts.createUser(req.body ?? {});
+    const user = await accounts.createUser(req.ownerId, req.body ?? {});
     res.status(201).json(view(user, req));
   }));
 
@@ -88,17 +105,18 @@ export function teamRouter(accounts, { listening }) {
     const row = view(account, req);
     if (!row.canEdit) return res.status(403).json({ error: 'You cannot change this account here.' });
     const body = req.body ?? {};
-    if (account.role === 'user') return res.json(view(await accounts.updateUser(account.id, body), req));
+    if (account.role === 'user') return res.json(view(await accounts.updateUser(account.id, req.ownerId, body), req));
     // The business's own account: the super admin can only give it a new password.
     if (!body.password) return res.status(400).json({ error: 'Type a new password.' });
-    await accounts.resetAdminPassword(body.password);
+    if (account.role === 'client') await accounts.updateClient(account.id, { password: body.password });
+    else await accounts.resetAdminPassword(body.password);
     res.json(view(accounts.getAccount(account.id), req));
   }));
 
   router.delete('/users/:id', route(async (req, res) => {
     const account = target(req);
     if (!account || !view(account, req).canDelete) return res.status(404).json({ error: 'That user cannot be removed.' });
-    await accounts.removeUser(account.id);
+    await accounts.removeUser(account.id, req.ownerId);
     res.json({ ok: true });
   }));
 
@@ -112,7 +130,7 @@ export function teamRouter(accounts, { listening }) {
 
   router.put('/slots', route(async (req, res) => {
     if (req.signedIn.account.role !== 'superadmin') return res.status(403).json({ error: 'Only the super admin can change the number of user slots.' });
-    await accounts.setSlotLimit(req.body?.limit);
+    await accounts.setSlotLimit(req.ownerId, req.body?.limit);
     res.json((await list(req)).slots);
   }));
 

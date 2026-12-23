@@ -5,8 +5,8 @@ import { api } from '../lib.js';
 import { useAuth } from '../auth.jsx';
 
 export default function ResetNotice() {
-  const { user } = useAuth();
-  const owner = user?.role === 'admin';
+  const { user, workspace } = useAuth();
+  const owner = !workspace && (user?.role === 'admin' || user?.role === 'client');
   const [at, setAt] = useState(0);
 
   useEffect(() => {

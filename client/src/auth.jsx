@@ -1,19 +1,28 @@
 // Sign-in. The dashboard is only put on screen for a signed-in account, so nothing is fetched before that.
-// Signing out reloads the page: nothing from before stays in memory.
+// Signing out, or changing which client is shown, reloads the page: nothing from before stays in memory.
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
-import { api, SIGNED_OUT_EVENT } from './lib.js';
+import { api, REPLACED_EVENT, setSignedInAs, setWorkspaceId, SIGNED_OUT_EVENT } from './lib.js';
 import { Modal, ModalHeader } from './components/SendModals.jsx';
 import './modals.css';
 import './auth.css';
 
-const AuthContext = createContext({ authEnabled: false, user: null, access: { full: true }, can: () => true });
+const AuthContext = createContext({ authEnabled: false, user: null, workspace: null, access: { full: true }, can: () => true });
 /**
- * { authEnabled, user: { name, username, role, access, canManageUsers }, access, can(feature), signOut, ... }.
- * `can` is for showing and hiding; the server is what enforces it.
+ * { authEnabled, user: { name, username, role, access, canManageUsers, canManageClients }, workspace: the client being
+ * looked at, access, can(feature), signOut, ... }. `can` is for showing and hiding; the server is what enforces it.
  */
 export const useAuth = () => useContext(AuthContext);
+
+/**
+ * A refresh, or a page opened afresh, asks for the sign-in again: the sign-in is ended before the page loads. The one
+ * exception is the reload the dashboard makes itself when the administrator switches to a client's dashboard (openClient).
+ * It is read once, when the page loads, because React runs effects twice in development.
+ */
+const KEEP_KEY = 'td-keep-signed-in';
+let keepThisLoad = sessionStorage.getItem(KEEP_KEY) === '1';
+sessionStorage.removeItem(KEEP_KEY);
 
 function reloadAtStart() {
   window.location.hash = '';
@@ -23,25 +32,43 @@ function reloadAtStart() {
 function signOut() {
   api('/auth/logout', { method: 'POST' })
     .catch(() => {})
-    .finally(reloadAtStart);
+    .finally(() => {
+      setWorkspaceId('');
+      reloadAtStart();
+    });
+}
+
+/** Shows a client's dashboard in this tab (administrator only); '' goes back to the dashboard's own. */
+function openClient(id) {
+  setWorkspaceId(id);
+  sessionStorage.setItem(KEEP_KEY, '1');
+  reloadAtStart();
 }
 
 export default function AuthGate({ children }) {
   const [me, setMe] = useState(null);
   const [unreachable, setUnreachable] = useState(false);
+  const [replaced, setReplaced] = useState(false);
   const [changing, setChanging] = useState(false);
   const closeChanging = useCallback(() => setChanging(false), []);
   // What the signed-in person may do, asked once they are in (null until then).
   const [access, setAccess] = useState(null);
   const [accessError, setAccessError] = useState('');
 
-  // A refresh, or a page opened afresh, asks for the sign-in again: the sign-in is ended before the page loads.
   const load = useCallback(() => {
     setUnreachable(false);
-    api('/auth/logout', { method: 'POST' })
-      .catch(() => {})
+    const start = keepThisLoad
+      ? Promise.resolve()
+      : api('/auth/logout', { method: 'POST' })
+          .catch(() => {})
+          .then(() => setWorkspaceId(''));
+    start
       .then(() => api('/auth/me'))
-      .then(setMe)
+      .then((answer) => {
+        keepThisLoad = false;
+        if (!answer.workspace) setWorkspaceId('');
+        setMe(answer);
+      })
       .catch(() => setUnreachable(true));
   }, []);
   useEffect(load, [load]);
@@ -64,7 +91,7 @@ export default function AuthGate({ children }) {
     return () => clearInterval(timer);
   }, [ready, provider, loadAccess]);
 
-  // A session that ran out or was switched off: start again from the sign-in.
+  // A session that ran out, was switched off or whose client was removed: start again from the sign-in.
   const signedIn = Boolean(me?.user);
   useEffect(() => {
     if (!signedIn) return undefined;
@@ -72,6 +99,26 @@ export default function AuthGate({ children }) {
     window.addEventListener(SIGNED_OUT_EVENT, restart);
     return () => window.removeEventListener(SIGNED_OUT_EVENT, restart);
   }, [signedIn]);
+
+  // Set while rendering, so it is in place before any screen below asks for data.
+  setSignedInAs(me?.user?.username ?? '');
+
+  useEffect(() => {
+    const stop = () => setReplaced(true);
+    window.addEventListener(REPLACED_EVENT, stop);
+    return () => window.removeEventListener(REPLACED_EVENT, stop);
+  }, []);
+
+  // No automatic reload here: loading the page signs out whoever is signed in, which is now the other account.
+  if (replaced) {
+    return (
+      <AuthShell title="Signed out in this tab" lead="Another account signed in on this browser, and a browser holds only one sign-in at a time. To use both together, open one of them in a private window or another browser.">
+        <button type="button" className="btn-primary auth-submit" onClick={() => window.location.reload()}>
+          Sign in here instead
+        </button>
+      </AuthShell>
+    );
+  }
 
   if (!me) {
     return (
@@ -124,7 +171,7 @@ export default function AuthGate({ children }) {
 
   const can = (feature) => access.full || access.can.has(feature);
   return (
-    <AuthContext.Provider value={{ ...me, access, can, signOut, changePassword: () => setChanging(true) }}>
+    <AuthContext.Provider value={{ ...me, access, can, signOut, openClient, changePassword: () => setChanging(true) }}>
       {children}
       {changing && (
         <Modal onClose={closeChanging} labelledBy="password-title" className="auth-modal">

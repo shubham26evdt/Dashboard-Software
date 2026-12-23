@@ -3,7 +3,7 @@
 //
 // An entry is saved in the app's own database and then sent to TallyPrime (see outbox.js), which sets its
 // status: "posted" or "error", or "not_synced" while it waits (the purchase-bill inbox also has "review"
-// and "approved").
+// and "approved"). Bank statements are only kept: nothing is read out of the file, so there is nothing to post.
 
 import { computeInvoice, hasRows, INVOICE_GROUPS, isUsedLine, isUsedOther, isUsedService, lineProblem, otherProblem, serviceProblem, TAX_TYPES } from '../shared/invoice.js';
 import { InvalidInput } from '../store/db.js';
@@ -14,6 +14,7 @@ export const KINDS = {
   'sales-order': { party: 'Customer', amount: true, status: 'not_synced' },
   ledger: { party: 'Ledger name', amount: false, status: 'not_synced' },
   'purchase-bills': { party: 'Vendor', amount: true, status: 'review' },
+  'bank-statements': { party: 'File name', amount: false, status: 'review' },
   'purchase-order': { party: 'Vendor', amount: true, status: 'not_synced' },
   'debit-note': { party: 'Vendor', amount: true, status: 'not_synced' },
   'credit-note': { party: 'Customer', amount: true, status: 'not_synced' },
@@ -26,9 +27,9 @@ export const KINDS = {
   journals: { party: 'Debit ledger', amount: true, status: 'not_synced' },
 };
 
-/** A browser may only move a purchase bill between these; "posted" and "error" are set by sending it to TallyPrime. */
+/** A browser may only move a purchase bill or a bank statement between these; "posted" and "error" are set by sending it to TallyPrime. */
 const REVIEW_STATUSES = ['review', 'approved'];
-const REVIEWED_KINDS = ['purchase-bills'];
+const REVIEWED_KINDS = ['purchase-bills', 'bank-statements'];
 const CHANNELS = ['manual', 'upload', 'whatsapp'];
 const MAX_AMOUNT = 1e11;
 

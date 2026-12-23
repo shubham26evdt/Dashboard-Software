@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown, Loader2, TriangleAlert, UploadCloud, UserPlus, Users } from 'lucide-react';
+import { Check, ChevronDown, Loader2, Menu, TriangleAlert, UploadCloud, UserPlus, Users, X } from 'lucide-react';
 import { getMissingContacts, navigate, sendPendingToTally, triggerSync, useLiveData, useToast } from '../lib.js';
 import { useAuth } from '../auth.jsx';
 import { MenuItem, Popover, Toast } from './ui.jsx';
@@ -10,9 +10,9 @@ import '../topbar.css';
  * The bar across the top of every screen: company, sync state, contact-details
  * prompts and the account menu.
  */
-export default function TopBar({ status, onStatus }) {
+export default function TopBar({ status, onStatus, onMenu }) {
   const [toast, showToast] = useToast();
-  const { user, signOut, changePassword, can, access } = useAuth();
+  const { user, workspace, signOut, openClient, changePassword, can, access } = useAuth();
   const manageUsers = user?.canManageUsers && access.type !== 'provider';
   const contactsAllowed = can('metric.contacts') && access.type !== 'support';
   const [modal, setModal] = useState(null);
@@ -72,6 +72,9 @@ export default function TopBar({ status, onStatus }) {
 
   return (
     <header className="topbar">
+      <button type="button" className="tb-hamburger" onClick={onMenu} aria-label="Open menu">
+        <Menu size={20} />
+      </button>
       <Popover
         align="left"
         className="tb-menu company-menu"
@@ -87,7 +90,11 @@ export default function TopBar({ status, onStatus }) {
             <MenuItem checked onClick={close}>
               {company || 'Connecting…'}
             </MenuItem>
-            <p className="tb-note">One company is connected in this demo. Set TALLY_COMPANY to pick another.</p>
+            <p className="tb-note">
+              {user?.role === 'client' || workspace
+                ? 'The company read from TallyPrime through the Tally Connector.'
+                : 'One company is connected in this demo. Set TALLY_COMPANY to pick another.'}
+            </p>
           </>
         )}
       </Popover>
@@ -96,6 +103,14 @@ export default function TopBar({ status, onStatus }) {
         {syncing ? <Loader2 size={11} className="spin" /> : <span className="tb-dot" />}
         {syncLabel}
       </button>
+
+      {workspace && (
+        <button type="button" className="tb-pill viewing" onClick={() => openClient('')} title="What you enter here goes to this client's books. Click to go back to your own.">
+          <span className="tb-txt">Client: </span>
+          <b>{workspace.name}</b>
+          <X size={14} />
+        </button>
+      )}
 
       {waiting + refused > 0 && (
         <button
@@ -156,6 +171,7 @@ export default function TopBar({ status, onStatus }) {
                   Signed in as <b>{user.username}</b>
                 </p>
                 {manageUsers && <MenuItem onClick={() => { close(); navigate('team'); }}>Users &amp; permissions</MenuItem>}
+                {user.canManageClients && <MenuItem onClick={() => { close(); navigate('admin/clients'); }}>Manage clients</MenuItem>}
                 <MenuItem onClick={() => { close(); changePassword(); }}>Change password</MenuItem>
                 <MenuItem onClick={() => { close(); signOut(); }}>Log Out</MenuItem>
               </>

@@ -1,4 +1,4 @@
-// What the person behind a request may do and see. The admin may do
+// What the person behind a request may do and see. The admin (and the super admin, and a client account) may do
 // everything. A user added by the admin is refused unless a permission of their access type allows the request, so
 // a route that is not listed here is closed to them. A user without "All Debtor Access" also only sees the
 // customers of the Tally groups they are assigned to.
@@ -43,6 +43,8 @@ export function accessFor(team, snapshot) {
     const mine = assignments().filter((a) => a.userIds.includes(team.userId));
     const tallyGroups = new Set(mine.filter((a) => a.kind === 'tally').map((a) => low(a.group)));
     const customIds = new Set(mine.filter((a) => a.kind === 'custom').map((a) => a.group));
+    // Owning or belonging to a group of your own also shows its customers.
+    for (const g of customGroups()) if (g.ownerId === team.userId || g.members?.includes(team.userId)) customIds.add(g.id);
     const allowed = new Set(customGroups().filter((g) => customIds.has(g.id)).flatMap((g) => g.parties.map(low)));
     for (const l of ledgers) if (isDebtor(l) && (tallyGroups.has(low(l.parent)) || tallyGroups.has(low(l.primary)))) allowed.add(low(l.name));
     // A debtor whose ledger Tally did not send sits in "Sundry Debtors", as the screens show it.
@@ -160,6 +162,9 @@ function refusal(req, path, access, getEntry) {
   }
   if (key === 'POST /entries') return need([createKey(String(body.kind ?? ''))]);
 
+  // Bank statements name customers and suppliers, so they are for those who may create them and see every customer.
+  if (/^\/bank-statements(\/|$)/i.test(path)) return access.allDebtors ? need(['create.bank-statements']) : NO;
+
   const one = path.match(/^\/entries\/([^/]+)(\/send)?$/i);
   if (one && ((one[2] && method === 'POST') || (!one[2] && (method === 'PUT' || method === 'DELETE')))) {
     const entry = getEntry(decodeURIComponent(one[1]));
@@ -171,8 +176,8 @@ function refusal(req, path, access, getEntry) {
 }
 
 /**
- * Sets `req.access` and turns away what it does not cover. `req.team` is set by the sign-in, only for users the
- * admin added (and the super admin).
+ * Sets `req.access` and turns away what it does not cover. `req.team` is set (by the sign-in, or by the main
+ * dashboard when it passes a request on) only for users the admin added.
  */
 export function accessGuard({ getSnapshot, getEntry }) {
   return (req, res, next) => {

@@ -1,6 +1,6 @@
 {
   "name": "tally-connector",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Runs on the PC where TallyPrime is open and links it to the dashboard. No libraries needed: it only uses what Node.js ships with.",
   "type": "module",

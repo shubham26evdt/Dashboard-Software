@@ -43,7 +43,7 @@ export default function ProviderHome({ status }) {
     }
   }
 
-  const admin = team?.users.find((u) => u.role === 'admin');
+  const admin = team?.users.find((u) => u.role === 'admin' || u.role === 'client');
 
   return (
     <div className="page team-page">

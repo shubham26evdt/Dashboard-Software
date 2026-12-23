@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, FileCheck2, Sparkles, Truck } from 'lucide-react';
+import { ChevronRight, FileCheck2, Landmark, Sparkles, Truck } from 'lucide-react';
 
 const SLIDES = [
   {
@@ -14,9 +14,9 @@ const SLIDES = [
   },
   {
     left: {
-      title: 'Invoices and entries to Tally, without the typing',
+      title: 'Bank statements to Tally, without the typing',
       features: [
-        { icon: FileCheck2, strong: 'Create invoices', light: 'in one click' },
+        { icon: Landmark, strong: 'Import statements', light: 'in one click' },
         { icon: Sparkles, strong: 'Auto-match entries', light: 'with smart rules' },
       ],
     },

@@ -324,6 +324,37 @@ function demoEntries(now = new Date()) {
   return list;
 }
 
+/** Sample bank statements for Banking To Tally (demo data only): file names as they arrive from a bank, captured a few days to a few months ago. */
+function demoBankStatements(now = new Date()) {
+  const files = [
+    ['Acct_Statement_XXXXXXXX5951_08122026.xls', 4],
+    ['New Microsoft Excel Worksheet.xlsx', 22],
+    ['Acct Statement_8145_05112026_13.44.13.xlsx', 34],
+    ['23.10.26.xlsx', 58],
+    ['1792732801723-112.xls', 61],
+    ['Acct_Statement_11072026_11102026.xls', 66],
+  ];
+  return files.map(([name, daysAgo], i) => {
+    const day = startOfDay(now);
+    day.setDate(day.getDate() - daysAgo);
+    const date = dayKey(day);
+    return {
+      id: `en-demo-bank-statements-${i + 1}`,
+      kind: 'bank-statements',
+      date,
+      party: name,
+      amount: 0,
+      number: '',
+      narration: '',
+      status: 'review',
+      channel: 'upload',
+      details: {},
+      createdBy: 'DASHBOARD',
+      createdAt: new Date(`${date}T1${i}:20:00`).toISOString(),
+    };
+  });
+}
+
 const setMeta = (client, key, value) =>
   client.query('INSERT INTO meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [key, String(value)]);
 
@@ -465,6 +496,7 @@ async function load() {
 
   await backfillDemoDelivery();
   await seedDemoEntries(meta);
+  await seedDemoBankStatements(meta);
   return readAll();
 }
 
@@ -552,6 +584,20 @@ async function seedDemoEntries(meta) {
     console.log(`[db] Added ${samples.length} sample entries (demo data)`);
   }
   await query("INSERT INTO meta (key, value) VALUES ('entries_seeded', '1') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value");
+}
+
+/** Demo mode only, once per database: the bank statements waiting in Banking To Tally. */
+async function seedDemoBankStatements(meta) {
+  if (!config.demoData || meta.bank_statements_seeded) return;
+  const { rows } = await query("SELECT count(*)::int AS n FROM entries WHERE kind = 'bank-statements'");
+  if (!rows[0].n) {
+    const samples = demoBankStatements(new Date());
+    await transaction(async (client) => {
+      for (const e of samples) await insertEntry(client, e);
+    });
+    console.log(`[db] Added ${samples.length} sample bank statements (demo data)`);
+  }
+  await query("INSERT INTO meta (key, value) VALUES ('bank_statements_seeded', '1') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value");
 }
 
 let db = await load();

@@ -84,7 +84,8 @@
   min-width: 0;
 }
 
-.auth-secret button {
+.auth-secret button,
+.cl-copy button {
   display: grid;
   flex: none;
   place-items: center;
@@ -111,6 +112,104 @@
   width: min(440px, 100%);
 }
 
+/* --------------------------------------------------------------- clients */
+
+.clients-page td {
+  vertical-align: middle;
+}
+
+.clients-page td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.clients-empty {
+  padding: 56px 20px;
+  text-align: center;
+}
+
+.clients-empty p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cl-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cl-switch i {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  background: #c4c8da;
+  transition: background 0.15s;
+}
+
+.cl-switch i::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.cl-switch[aria-checked='true'] i {
+  background: var(--green);
+}
+
+.cl-switch[aria-checked='true'] i::after {
+  transform: translateX(14px);
+}
+
+.cl-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.cl-state i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b7bbcd;
+}
+
+.cl-state.on i {
+  background: var(--green);
+}
+
+.cl-state.wait i {
+  background: #d99a1f;
+}
+
+.cl-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.cl-actions .btn-cancel {
+  height: 30px;
+  padding: 0 10px;
+}
+
 .cl-check {
   display: flex;
   gap: 9px;
@@ -125,6 +224,43 @@
 
 .cl-check em {
   font-weight: 500;
+}
+
+.cl-steps {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.cl-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cl-copy > span {
+  flex: none;
+  width: 112px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.cl-copy code {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  user-select: all;
+}
+
+.cl-copy button {
+  width: 32px;
+  height: 32px;
 }
 
 .cl-note,

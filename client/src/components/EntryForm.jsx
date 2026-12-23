@@ -39,7 +39,7 @@ function BillPicker({ bills, party, value, onChange, tried }) {
 
 /** What to tell the person after a save: the toast text and its tone. */
 function outcome(cfg, saved, verb) {
-  if (saved.status === 'review') return [`${cfg.label} ${verb}`, 'green'];
+  if (cfg.keptHere || saved.status === 'review') return [`${cfg.label} ${verb}`, 'green'];
   if (saved.status === 'posted') return [`${cfg.label} ${verb} and sent to TallyPrime`, 'green'];
   if (saved.tallyError) return [`${cfg.label} ${verb}. TallyPrime could not be reached, so it will be sent when it is back.`, 'red'];
   return [`${cfg.label} ${verb}`, 'green'];
@@ -79,7 +79,8 @@ export default function EntryForm({ kind, entry, preset, onClose, onSaved, onCha
   const title = review ? cfg.reviewTitle : `${editing ? 'Edit' : 'Create'} ${cfg.label}`;
 
   let note = 'Saving sends this to TallyPrime.';
-  if (options?.tallyWrite === false) note = 'Saved in the dashboard only: sending to TallyPrime is switched off.';
+  if (cfg.keptHere) note = 'Kept in the dashboard. Nothing is read out of the file, so there is nothing to send to TallyPrime.';
+  else if (options?.tallyWrite === false) note = 'Saved in the dashboard only: sending to TallyPrime is switched off.';
   else if (kind === 'purchase-bills' && (!current || current.status === 'review')) note = 'Bills wait here until they are approved. Approving sends the bill to TallyPrime as a purchase voucher.';
   else if (current?.tallyId) note = 'This is in TallyPrime. Saving changes updates it there as well.';
 

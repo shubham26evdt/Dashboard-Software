@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config } from './config.js';
 import { connectorInfo, mountConnectorRoutes } from './agent/bridge.js';
-import { mountNoSignIn, mountSignIn } from './auth/http.js';
+import { mountClientGuard, mountNoSignIn, mountSignIn } from './auth/http.js';
 import { accessFor, accessGuard, scopeEntries, scopeSnapshot } from './auth/access.js';
 import { mountAccessRoutes } from './auth/access-routes.js';
 import { collectionsFor, dashboardFor, purchasesFor, reportsFor, stockFor } from './services/restrict.js';
+import { stopAllClients } from './clients/instances.js';
 import { fetchInvoiceDetail, getSnapshot, getStatus, startSyncLoop, stopSyncLoop, syncEvents, syncNow } from './services/sync.js';
 import { buildCollections, buildDebitNotes, buildInvoices, buildLedgers, buildPayments, buildPurchases, buildReceipts, buildReports, buildStock } from './services/views.js';
 import {
@@ -35,6 +36,8 @@ import {
 import { KINDS, cleanEntry, entryOptions, invoiceOptions, newEntry } from './services/entries.js';
 import { outboxEvents, outboxStatus, previewNumber, removeEntryEverywhere, sendCustomerNow, sendEntryNow, sendPending } from './services/outbox.js';
 import { listGodowns, listGroups, listLedgers, listSalesVoucherTypes } from './tally/post.js';
+import { importStatement, postStatement, saveChoices, statementView } from './services/bankStatements.js';
+import { lineCounts } from './store/bank.js';
 import { previewSchedule, runAutoReminders, startAutoReminders, stopAutoReminders } from './services/autoReminders.js';
 import { applyEarlyStatuses, handleStatuses, parseStatuses, sendText, verifySignature, verifyToken, whatsappInfo } from './services/whatsapp.js';
 
@@ -54,9 +57,13 @@ const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).ca
 
 const app = express();
 app.disable('x-powered-by');
-// Sign-in comes before everything under /api (see auth/http.js).
-if (!config.auth.enabled) mountNoSignIn(app);
-else await mountSignIn(app);
+app.set('trust proxy', config.trustProxy);
+// Sign-in comes before everything under /api (see auth/http.js): a client's request is passed to that client's
+// own dashboard unread. A client's own dashboard answers only the main one.
+let clients = null;
+if (config.hubSecret) mountClientGuard(app);
+else if (!config.auth.enabled) mountNoSignIn(app);
+else clients = await mountSignIn(app);
 // The webhook's signature is computed over the exact bytes WhatsApp sent, so keep them.
 app.use(
   express.json({
@@ -423,6 +430,51 @@ app.delete('/api/entries/:id', route(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ------------------------------------------------------------ bank statements
+
+/** The statement entry with this id, or an answer that it is not one. */
+function statementOr404(req, res) {
+  const entry = getEntry(req.params.id);
+  if (!entry || entry.kind !== 'bank-statements') {
+    res.status(404).json({ error: 'Statement not found' });
+    return null;
+  }
+  return entry;
+}
+
+/** Upload a statement file (the raw bytes as the body, `?name=` its file name): it is read into transactions. */
+app.post('/api/bank-statements', express.raw({ type: () => true, limit: '12mb' }), route(async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'The file is empty' });
+  const name = String(req.query.name ?? '').replace(/[\\/]/g, '').trim().slice(0, 120) || 'statement';
+  const entry = await importStatement(req.body, name);
+  broadcast('dashboard', fullStatus());
+  res.status(201).json(entry);
+}));
+
+/** A statement with its lines, the ledger suggested for each, and the lists to choose from. */
+app.get('/api/bank-statements/:id', route(async (req, res) => {
+  const entry = statementOr404(req, res);
+  if (entry) res.json(await statementView(entry));
+}));
+
+/** Save the choices made so far: `{ bank?, suspense?, lines: [{ id, ledger?, invoices?, skip? }] }`. */
+app.put('/api/bank-statements/:id', route(async (req, res) => {
+  const entry = statementOr404(req, res);
+  if (!entry) return;
+  await saveChoices(entry, req.body);
+  broadcast('dashboard', fullStatus());
+  res.json(await statementView(getEntry(entry.id)));
+}));
+
+/** Save the choices, approve the statement and send its lines to TallyPrime as Receipt, Payment and Contra vouchers. */
+app.post('/api/bank-statements/:id/post', route(async (req, res) => {
+  const entry = statementOr404(req, res);
+  if (!entry) return;
+  const statement = await postStatement(entry, req.body);
+  broadcast('dashboard', fullStatus());
+  res.json({ statement, view: await statementView(getEntry(entry.id)) });
+}));
+
 app.get('/api/followups', (req, res) => {
   const mine = (f) => req.access.allows(f.party);
   res.json({ pending: pendingFollowUps().filter(mine).length, followUps: listFollowUps().filter(mine) });
@@ -489,6 +541,7 @@ const server = app.listen(config.port, config.listenHost, () => {
   }
   startSyncLoop();
   startAutoReminders({ onSent: () => broadcast('dashboard', fullStatus()) });
+  clients?.startClients();
 });
 
 server.on('error', (err) => {
@@ -501,6 +554,7 @@ server.on('error', (err) => {
 
 /** Things to finish before the process exits. The installed app adds "close the database" here. */
 export const beforeExit = [];
+if (clients) beforeExit.push(stopAllClients); // each client's dashboard closes its own database
 
 async function shutdown() {
   stopSyncLoop();

@@ -1,4 +1,4 @@
-// Accounts (the super admin, the administrator, and the users the administrator adds) and signed-in sessions.
+// Accounts (the super admin, the administrator, one per client, and the users they add) and signed-in sessions.
 // Kept in memory and written through to Postgres, like the rest of the app's data: this process is the only writer.
 // Import this only after store/db.js has loaded, which creates the tables.
 
@@ -32,13 +32,17 @@ const fromRow = (r) => ({
   passwordHash: r.password_hash,
   active: r.active,
   mustChange: r.must_change,
+  slot: r.slot,
+  connectorKey: r.connector_key,
   access: r.access,
+  ownerId: r.owner_id,
   createdAt: r.created_at,
   lastLoginAt: r.last_login_at,
 });
 
 const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
-const prettyKey = (key) => String(key ?? '').replace(/(.{4})(?=.)/g, '$1-');
+export const normaliseKey = (key) => String(key ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const prettyKey = (key) => String(key ?? '').replace(/(.{4})(?=.)/g, '$1-');
 
 // ------------------------------------------------------------- validation
 
@@ -48,6 +52,12 @@ function cleanUsername(value) {
     throw new InvalidInput('A username is 3 to 60 characters: letters, numbers, dot, dash, underscore or @ (an email address works).');
   }
   return username;
+}
+
+function cleanName(value) {
+  const name = String(value ?? '').trim().replace(/\s+/g, ' ');
+  if (!name || name.length > 80) throw new InvalidInput('Type the business name (up to 80 characters).');
+  return name;
 }
 
 function cleanPassword(value) {
@@ -65,12 +75,24 @@ export const findByUsername = (username) => {
   const wanted = String(username ?? '').trim().toLowerCase();
   return [...accounts.values()].find((a) => a.username === wanted) ?? null;
 };
+export const listClients = () => [...accounts.values()].filter((a) => a.role === 'client').sort((a, b) => a.name.localeCompare(b.name));
+export const getClient = (id) => {
+  const account = getAccount(id);
+  return account?.role === 'client' ? account : null;
+};
+
+/** The client whose Tally Connector presents this key. */
+export function clientByKey(given) {
+  const key = Buffer.from(normaliseKey(given));
+  return listClients().find((c) => c.connectorKey.length === key.length && crypto.timingSafeEqual(Buffer.from(c.connectorKey), key)) ?? null;
+}
+
 async function insert(account) {
   try {
     const { rows } = await query(
-      `INSERT INTO accounts (id, username, name, role, password_hash, active, must_change, access)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-      [account.id, account.username, account.name, account.role, account.passwordHash, account.active, account.mustChange, account.access ?? ''],
+      `INSERT INTO accounts (id, username, name, role, password_hash, active, must_change, slot, connector_key, access, owner_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+      [account.id, account.username, account.name, account.role, account.passwordHash, account.active, account.mustChange, account.slot ?? null, account.connectorKey ?? null, account.access ?? '', account.ownerId ?? ''],
     );
     const saved = fromRow(rows[0]);
     accounts.set(saved.id, saved);
@@ -83,30 +105,91 @@ async function insert(account) {
 
 async function save(account) {
   await query(
-    `UPDATE accounts SET username = $2, name = $3, password_hash = $4, active = $5, must_change = $6, last_login_at = $7, access = $8
+    `UPDATE accounts SET username = $2, name = $3, password_hash = $4, active = $5, must_change = $6, connector_key = $7, last_login_at = $8, access = $9
      WHERE id = $1`,
-    [account.id, account.username, account.name, account.passwordHash, account.active, account.mustChange, account.lastLoginAt ?? null, account.access ?? ''],
+    [account.id, account.username, account.name, account.passwordHash, account.active, account.mustChange, account.connectorKey ?? null, account.lastLoginAt ?? null, account.access ?? ''],
   );
   accounts.set(account.id, account);
   return account;
 }
 
-// ------------------------------------------------------------------- users
-// People the admin adds.
-
-// One user is created at a time, so two cannot take the last slot.
+// One client is created at a time, so two cannot be given the same ports.
 let creating = Promise.resolve();
 
-export const listUsers = () =>
-  [...accounts.values()].filter((a) => a.role === 'user').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
-export const getUser = (id) => {
+export function createClient({ name, username, password, active }) {
+  const run = async () => {
+    const fields = { name: cleanName(name), username: cleanUsername(username), password: cleanPassword(password) };
+    if (usernameTaken(fields.username)) throw new InvalidInput('That username is already used. Choose another.');
+    const used = new Set(listClients().map((c) => c.slot));
+    let slot = 0;
+    while (used.has(slot)) slot += 1;
+    return insert({
+      id: `cl-${crypto.randomBytes(6).toString('hex')}`,
+      username: fields.username,
+      name: fields.name,
+      role: 'client',
+      passwordHash: await hashPassword(fields.password),
+      active: active === true,
+      mustChange: true, // the client chooses their own at first sign-in
+      slot,
+      connectorKey: randomCode(16),
+    });
+  };
+  const result = creating.then(run, run);
+  creating = result.catch(() => {});
+  return result;
+}
+
+/** `changes`: name, username, active, password (a new one, to be changed again by the client). */
+export async function updateClient(id, changes = {}) {
+  const client = getClient(id);
+  if (!client) return null;
+  const next = { ...client };
+  if (changes.name !== undefined) next.name = cleanName(changes.name);
+  if (changes.username !== undefined) {
+    next.username = cleanUsername(changes.username);
+    if (usernameTaken(next.username, id)) throw new InvalidInput('That username is already used. Choose another.');
+  }
+  if (changes.active !== undefined) next.active = changes.active === true;
+  if (changes.password !== undefined) {
+    next.passwordHash = await hashPassword(cleanPassword(changes.password));
+    next.mustChange = true;
+  }
+  await save(next);
+  if (changes.password !== undefined) await noteReset(id);
+  if (changes.password !== undefined || !next.active) await endSessionsOf(id);
+  return next;
+}
+
+export async function newConnectorKey(id) {
+  const client = getClient(id);
+  return client ? save({ ...client, connectorKey: randomCode(16) }) : null;
+}
+
+export async function removeClient(id) {
+  if (!getClient(id)) return false;
+  for (const user of listUsers(id)) await removeUser(user.id, id);
+  await endSessionsOf(id);
+  await query('DELETE FROM accounts WHERE id = $1', [id]);
+  accounts.delete(id);
+  return true;
+}
+
+// ------------------------------------------------------------------- users
+// People an admin adds. `ownerId` says whose dashboard they use: '' for this one, or a client account's id.
+
+export const listUsers = (ownerId = '') =>
+  [...accounts.values()].filter((a) => a.role === 'user' && a.ownerId === ownerId).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+export const getUser = (id, ownerId = '') => {
   const account = getAccount(id);
-  return account?.role === 'user' ? account : null;
+  return account?.role === 'user' && account.ownerId === ownerId ? account : null;
 };
 export const adminAccount = () => [...accounts.values()].find((a) => a.role === 'admin') ?? null;
 export const superAccount = () => [...accounts.values()].find((a) => a.role === 'superadmin') ?? null;
 
-export const canManageUsers = (account) => ['superadmin', 'admin'].includes(account.role) || (account.role === 'user' && account.access === 'admin');
+/** The Clients screen belongs to the super admin; with none set up, to the administrator as before. */
+export const canManageClients = (account) => account.role === 'superadmin' || (account.role === 'admin' && !superAccount());
+export const canManageUsers = (account) => ['superadmin', 'admin', 'client'].includes(account.role) || (account.role === 'user' && account.access === 'admin');
 
 function cleanUserName(value) {
   const name = String(value ?? '').trim().replace(/\s+/g, ' ');
@@ -119,31 +202,32 @@ function cleanAccess(value) {
   return value;
 }
 
-export function createUser({ email, name, access, password }) {
+export function createUser(ownerId, { email, name, access, password }) {
   const run = async () => {
     const fields = { username: cleanUsername(email), name: cleanUserName(name), access: cleanAccess(access), password: cleanPassword(password) };
     if (usernameTaken(fields.username)) throw new InvalidInput('That email is already used. Choose another.');
-    const limit = await slotLimit();
-    if (limit !== null && listUsers().length >= limit) throw new InvalidInput(`All ${limit} user slots are in use. Ask your provider for more.`);
+    const limit = await slotLimit(ownerId);
+    if (limit !== null && listUsers(ownerId).length >= limit) throw new InvalidInput(`All ${limit} user slots are in use. Ask your provider for more.`);
     return insert({
       id: `us-${crypto.randomBytes(6).toString('hex')}`,
       username: fields.username,
       name: fields.name,
       role: 'user',
       access: fields.access,
+      ownerId,
       passwordHash: await hashPassword(fields.password),
       active: true,
       mustChange: true, // the user chooses their own at first sign-in
     });
   };
-  const result = creating.then(run, run);
+  const result = creating.then(run, run); // one at a time, so two cannot take the last slot
   creating = result.catch(() => {});
   return result;
 }
 
 /** `changes`: email, name, access, active, password (a new one, to be changed again by the user). */
-export async function updateUser(id, changes = {}) {
-  const user = getUser(id);
+export async function updateUser(id, ownerId, changes = {}) {
+  const user = getUser(id, ownerId);
   if (!user) return null;
   const next = { ...user };
   if (changes.email !== undefined) {
@@ -163,8 +247,8 @@ export async function updateUser(id, changes = {}) {
   return next;
 }
 
-export async function removeUser(id) {
-  if (!getUser(id)) return false;
+export async function removeUser(id, ownerId) {
+  if (!getUser(id, ownerId)) return false;
   await endSessionsOf(id);
   await query('DELETE FROM accounts WHERE id = $1', [id]);
   accounts.delete(id);
@@ -176,7 +260,7 @@ export async function resetAdminPassword(password) {
   const admin = adminAccount();
   await save({ ...admin, passwordHash: await hashPassword(cleanPassword(password)), mustChange: true });
   await setMeta('admin_reset', 'yes'); // so the starting password in .env does not come back at the next start
-  await noteReset();
+  await noteReset('');
   await endSessionsOf(admin.id);
 }
 
@@ -185,17 +269,17 @@ export async function resetAdminPassword(password) {
 const getMeta = async (key) => (await query('SELECT value FROM meta WHERE key = $1', [key])).rows[0]?.value ?? null;
 const setMeta = (key, value) => query('INSERT INTO meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [key, String(value)]);
 
-/** How many users may be added, or null for no limit. */
-export async function slotLimit() {
+/** How many users may be added to a dashboard, or null for no limit. */
+export async function slotLimit(ownerId = '') {
   if (!superAccount()) return null;
-  const saved = await getMeta('user_slots:');
+  const saved = await getMeta(`user_slots:${ownerId}`);
   return saved === null ? DEFAULT_SLOTS : Number(saved);
 }
 
-export async function setSlotLimit(limit) {
+export async function setSlotLimit(ownerId, limit) {
   const n = Number(limit);
   if (!Number.isInteger(n) || n < 0 || n > 500) throw new InvalidInput('The number of user slots is a whole number from 0 to 500.');
-  await setMeta('user_slots:', n);
+  await setMeta(`user_slots:${ownerId}`, n);
 }
 
 // ---------------------------------------------------------- support access
@@ -204,23 +288,23 @@ export async function setSlotLimit(limit) {
 // switched support access on, read-only, and it switches itself off again.
 export const SUPPORT_HOURS = 24;
 
-/** When support access ends (a time in ms), or 0 when it is off. */
-export async function supportUntil() {
-  const until = Number(await getMeta('support_until:')) || 0;
+/** When support access to a dashboard ends (a time in ms), or 0 when it is off. */
+export async function supportUntil(ownerId = '') {
+  const until = Number(await getMeta(`support_until:${ownerId}`)) || 0;
   return until > Date.now() ? until : 0;
 }
 
-export async function setSupport(on) {
-  await setMeta('support_until:', on ? Date.now() + SUPPORT_HOURS * 3_600_000 : 0);
+export async function setSupport(ownerId, on) {
+  await setMeta(`support_until:${ownerId}`, on ? Date.now() + SUPPORT_HOURS * 3_600_000 : 0);
   // The super admin's open live stream carries the old access: close it, so it comes back with the new one.
   const boss = superAccount();
   if (boss) for (const fn of endListeners) fn(boss.id);
 }
 
 /** When the super admin last gave the owner a new password, until the owner has seen it. */
-export const resetNotice = async () => Number(await getMeta('password_reset:')) || 0;
-export const clearResetNotice = () => setMeta('password_reset:', 0);
-const noteReset = async () => superAccount() && setMeta('password_reset:', Date.now());
+export const resetNotice = async (ownerId = '') => Number(await getMeta(`password_reset:${ownerId}`)) || 0;
+export const clearResetNotice = (ownerId = '') => setMeta(`password_reset:${ownerId}`, 0);
+const noteReset = async (ownerId) => superAccount() && setMeta(`password_reset:${ownerId}`, Date.now());
 
 /** Sets a new password for the signed-in account; other browsers signed in to it are signed out. */
 export async function changePassword(account, current, next, keepSessionHash) {
@@ -255,9 +339,11 @@ export function sessionFor(token) {
   return { session, account };
 }
 
-/** Whether an account may be signed in: the admins always, a user while switched on. */
+/** Whether an account may be signed in: switched on, and (for a client's user) the client too. */
 export function mayUse(account) {
-  return account.role === 'admin' || account.role === 'superadmin' || account.active;
+  if (account.role === 'admin' || account.role === 'superadmin') return true;
+  if (!account.active) return false;
+  return account.role !== 'user' || !account.ownerId || Boolean(getClient(account.ownerId)?.active);
 }
 
 /** How many browsers are signed in to an account and in use now. `listening` holds the sessions with an open live stream. */

@@ -7,6 +7,7 @@
 // (is it answering? which companies are open?) for the window.
 
 import os from 'node:os';
+import zlib from 'node:zlib';
 import * as tally from './tally.js';
 import { VERSION } from './config.js';
 
@@ -87,6 +88,22 @@ export function createLink(store) {
     }
   }
 
+  /** Signs in with the dashboard's username and password; the dashboard hands back this PC's connection key. */
+  async function signIn(dashboardUrl, username, password) {
+    try {
+      const res = await fetch(`${dashboardUrl}/api/agent/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return { ok: false, error: await refusal(res) };
+      return { ok: true, ...(await res.json()) };
+    } catch (err) {
+      return { ok: false, error: describe(err, dashboardUrl) };
+    }
+  }
+
   /** Asks the dashboard to read TallyPrime now. */
   async function syncNow() {
     const cfg = store.get();
@@ -109,16 +126,34 @@ export function createLink(store) {
 
   // -------------------------------------------------------------------- jobs
 
+  // Delay Time: with a pause set, requests go to TallyPrime one at a time with that pause between them.
+  let queue = Promise.resolve();
+  function schedule(job) {
+    if (!store.get().delayMs) return runJob(job, store.get());
+    const turn = queue.then(async () => {
+      await runJob(job, store.get());
+      await new Promise((resolve) => setTimeout(resolve, store.get().delayMs));
+    });
+    queue = turn.catch(() => {});
+    return turn;
+  }
+
   /** Runs one request from the dashboard against TallyPrime and sends back the answer. */
   async function runJob(job, cfg) {
     const url = store.tallyUrl();
-    const reply = (headers, body) =>
-      fetch(`${cfg.dashboardUrl}/api/agent/jobs/${job.id}/result`, {
+    const reply = (headers, body) => {
+      // ZIP Sync: the dashboard unpacks it by itself (standard gzip, as a web browser would send it).
+      if (cfg.zipSync && body && body.length > 1024) {
+        body = zlib.gzipSync(body);
+        headers = { ...headers, 'Content-Encoding': 'gzip' };
+      }
+      return fetch(`${cfg.dashboardUrl}/api/agent/jobs/${job.id}/result`, {
         method: 'POST',
         headers: authHeaders(cfg, { 'Content-Type': 'application/octet-stream', ...headers }),
         body,
         signal: AbortSignal.timeout(120000),
       }).catch((err) => note(`Could not send an answer to the dashboard: ${describe(err, cfg.dashboardUrl)}`, 'warn'));
+    };
     const fail = (code, message) => {
       state.jobs.failed++;
       return reply({ 'X-Job-Status': 'error', 'X-Job-Code': code, 'X-Job-Error': encodeURIComponent(message) });
@@ -133,7 +168,7 @@ export function createLink(store) {
     }
 
     try {
-      const answer = await tally.post(url, job.xml, left);
+      const answer = await tally.post(url, tally.withCompany(job.xml, cfg.companies[0]?.name), left);
       state.tally.reachable = true;
       state.jobs.done++;
       state.jobs.lastAt = new Date().toISOString();
@@ -172,7 +207,7 @@ export function createLink(store) {
         state.dashboard = { status: 'connected', error: '' };
         state.server = { ...state.server, ...body.server };
         delay = 2000;
-        for (const job of body.jobs ?? []) runJob(job, cfg); // together, as the dashboard would call TallyPrime itself
+        for (const job of body.jobs ?? []) schedule(job); // together, as the dashboard would call TallyPrime itself, unless a Delay Time is set
       } catch (err) {
         if (err.name === 'AbortError' && !running) break;
         if (err.name === 'AbortError') continue; // woken by a settings change
@@ -221,6 +256,7 @@ export function createLink(store) {
   return {
     state,
     syncNow,
+    signIn,
     testConnection,
     checkTally,
     note,

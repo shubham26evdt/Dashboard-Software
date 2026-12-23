@@ -1629,7 +1629,8 @@ td.empty {
   }
 }
 
-@media (max-width: 1000px) {
+/* a narrow icon-only rail on tablets */
+@media (min-width: 641px) and (max-width: 1000px) {
   :root {
     --sidebar-w: 69px;
   }
@@ -1671,7 +1672,9 @@ td.empty {
   .status-card:has(.status-dot.off) {
     --status-ring: var(--brand-red-on-dark);
   }
+}
 
+@media (max-width: 1000px) {
   .priority-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1682,6 +1685,55 @@ td.empty {
 
   .laptop {
     display: none;
+  }
+}
+
+/* phones: the menu is a drawer over the page, so the page gets the whole width */
+.nav-backdrop {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: fixed;
+    left: 0;
+    bottom: 0;
+    width: min(270px, 82vw);
+    height: auto;
+    z-index: 60;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s, visibility 0.2s;
+  }
+
+  .sidebar.open {
+    transform: none;
+    visibility: visible;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
+  }
+
+  .nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    border: 0;
+    background: rgba(10, 12, 40, 0.45);
+  }
+
+  /* typing below 16px makes a phone browser zoom the page in */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .page {
+    padding: 12px 10px 90px;
   }
 }
 

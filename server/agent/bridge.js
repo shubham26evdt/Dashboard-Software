@@ -8,8 +8,8 @@
 //   3. it posts each XML to the local TallyPrime and sends the answer to POST /api/agent/jobs/:id/result
 //   4. request() resolves with TallyPrime's own bytes
 //
-// Because only the transport changes, everything that reads or writes Tally (sync, vouchers, masters)
-// works exactly as it does when the dashboard calls Tally directly.
+// Because only the transport changes, everything that reads or writes Tally (sync, vouchers, masters,
+// bank statements) works exactly as it does when the dashboard calls Tally directly.
 //
 // Every route needs the connection key (Authorization: Bearer <key>).
 
@@ -243,5 +243,8 @@ export function connectorInfo() {
     reverseSync: info.reverseSync ?? null,
   };
 }
+
+/** This dashboard's own connection key, as people type it (XXXX-XXXX-XXXX-XXXX); '' when it is not in connector mode. */
+export const ownKey = () => (enabled ? pretty(KEY) : '');
 
 export const bridge = { enabled, request };

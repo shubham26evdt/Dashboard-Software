@@ -8,7 +8,7 @@ import { api, useToast } from '../lib.js';
 import { useAuth } from '../auth.jsx';
 import { Pagination, Toast } from '../components/ui.jsx';
 import { Modal, ModalHeader } from '../components/SendModals.jsx';
-import { copyText, newPassword } from '../password.js';
+import { copyText, newPassword } from './Clients.jsx';
 import { ACCESS_TYPES, accessLabel, EDITABLE_TYPES, FEATURES, SWITCHES } from '../../../server/shared/permissions.js';
 import '../modals.css';
 import '../auth.css';
@@ -97,7 +97,7 @@ export default function Team() {
           <UserTable team={team} act={act} onEdit={(user) => setDialog({ type: 'edit', user })} />
           {team.support && team.canInvite && <SupportAccess support={team.support} act={act} />}
           <Assignments config={config} users={team.users} act={act} />
-          <Groups config={config} act={act} onEdit={(group) => setDialog({ type: 'group', group })} />
+          <Groups config={config} users={team.users} act={act} onEdit={(group) => setDialog({ type: 'group', group })} />
         </>
       )}
       {team && config && tab === 'permissions' && <Permissions config={config} setConfig={setConfig} showToast={showToast} />}
@@ -105,7 +105,7 @@ export default function Team() {
       {dialog?.type === 'invite' && <InviteUser onClose={close} onAdded={loadTeam} showToast={showToast} />}
       {dialog?.type === 'edit' && <EditUser user={dialog.user} onClose={close} act={act} />}
       {dialog?.type === 'slots' && team && <Slots team={team} onClose={close} act={act} />}
-      {dialog?.type === 'group' && config && <GroupForm group={dialog.group} customers={config.customers} onClose={close} act={act} />}
+      {dialog?.type === 'group' && config && <GroupForm group={dialog.group} users={team?.users ?? []} customers={config.customers} onClose={close} act={act} />}
       <Toast toast={toast} />
     </div>
   );
@@ -323,7 +323,11 @@ function UserChips({ people, value, onChange }) {
 
 // ------------------------------------------------------------ own groups
 
-function Groups({ config, act, onEdit }) {
+function Groups({ config, users, act, onEdit }) {
+  const nameOf = (id) => {
+    const u = users.find((x) => x.id === id);
+    return u ? u.name || u.email : '—';
+  };
   const remove = (g) => window.confirm(`Delete the group “${g.name}”?`) && act(() => api(`/access/groups/${encodeURIComponent(g.id)}`, { method: 'DELETE' }), 'Group deleted');
   return (
     <section className="team-card">
@@ -335,6 +339,8 @@ function Groups({ config, act, onEdit }) {
             <thead>
               <tr>
                 <th>Group</th>
+                <th>Owner</th>
+                <th>Members</th>
                 <th>Customers</th>
                 <th>Edit</th>
                 <th>Delete</th>
@@ -344,6 +350,8 @@ function Groups({ config, act, onEdit }) {
               {config.groups.map((g) => (
                 <tr key={g.id}>
                   <td>{g.name}</td>
+                  <td>{nameOf(g.ownerId)}</td>
+                  <td>{g.members?.length ?? 0}</td>
                   <td>{g.parties.length}</td>
                   <td>
                     <button type="button" className="team-icon" onClick={() => onEdit(g)} aria-label={`Edit ${g.name}`}>
@@ -370,43 +378,107 @@ function Groups({ config, act, onEdit }) {
   );
 }
 
-function GroupForm({ group, customers, onClose, act }) {
+function GroupForm({ group, users, customers, onClose, act }) {
+  const [company, setCompany] = useState('');
+  const [organization, setOrganization] = useState(group?.organization ?? '');
   const [name, setName] = useState(group?.name ?? '');
+  const [ownerId, setOwnerId] = useState(group?.ownerId ?? '');
+  const [members, setMembers] = useState(group?.members ?? []);
+  const [weeklyReport, setWeeklyReport] = useState(group?.weeklyReport ?? false);
   const [parties, setParties] = useState(group?.parties ?? []);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const shown = customers.filter((c) => c.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 200);
+  const others = users.filter((u) => u.id !== ownerId && u.role !== 'superadmin');
+  const organizations = [...new Set([company, group?.organization].filter(Boolean))];
+
+  useEffect(() => {
+    api('/status')
+      .then((s) => setCompany(s.company ?? ''))
+      .catch(() => {});
+  }, []);
 
   async function submit(e) {
     e.preventDefault();
+    // Asked for only when there is somebody to choose.
+    if (others.length && !members.some((id) => id !== ownerId)) return setError('Add at least one other member.');
+    setError('');
     setBusy(true);
     const path = group ? `/access/groups/${encodeURIComponent(group.id)}` : '/access/groups';
-    if (await act(() => api(path, { method: group ? 'PUT' : 'POST', body: { name, parties } }), 'Group saved')) onClose();
+    const body = { organization, name, ownerId, members, weeklyReport, parties };
+    if (await act(() => api(path, { method: group ? 'PUT' : 'POST', body }), 'Group saved')) onClose();
     else setBusy(false);
   }
 
   return (
-    <Modal onClose={onClose} labelledBy="group-title" className="auth-modal">
-      <ModalHeader id="group-title" title={group ? 'Edit group' : 'Add new group'} subtitle={`${parties.length} customer${parties.length === 1 ? '' : 's'} chosen`} onClose={onClose} />
+    <Modal onClose={onClose} labelledBy="group-title" className="auth-modal group-modal">
+      <ModalHeader id="group-title" title={group ? 'Edit Group' : 'Add Group'} onClose={onClose} />
       <form onSubmit={submit}>
-        <label className="auth-field">
-          <span>Group name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus required />
+        <label className="auth-field required">
+          <span>Organization:</span>
+          <select value={organization} onChange={(e) => setOrganization(e.target.value)} required>
+            <option value="" />
+            {organizations.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
         </label>
-        <label className="auth-field">
-          <span>Customers</span>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search customers…" />
+        <label className="auth-field required">
+          <span>Group Name:</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter Group Name" maxLength={80} required />
         </label>
-        <div className="team-picks">
-          {shown.map((c) => (
-            <label key={c}>
-              <input type="checkbox" checked={parties.includes(c)} onChange={() => setParties(parties.includes(c) ? parties.filter((p) => p !== c) : [...parties, c])} />
-              <span>{c}</span>
-            </label>
-          ))}
-          {!shown.length && <p>{customers.length ? 'No customer matches.' : 'Customers appear here once TallyPrime has synced.'}</p>}
+        <label className="auth-field required">
+          <span>Group Owner:</span>
+          <select value={ownerId} onChange={(e) => setOwnerId(e.target.value)} required>
+            <option value="" />
+            {users
+              .filter((u) => u.role !== 'superadmin')
+              .map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name || u.email}
+                </option>
+              ))}
+          </select>
+        </label>
+        <div className="auth-field required">
+          <span>Add / Delete Other Members:</span>
+          <UserChips people={others} value={members} onChange={setMembers} />
         </div>
-        <FormActions busy={busy} onClose={onClose} label="Save group" />
+        <div className="group-toggle">
+          <span>Enable Weekly Report</span>
+          <button type="button" role="switch" aria-checked={weeklyReport} aria-label="Enable Weekly Report" className="team-switch" onClick={() => setWeeklyReport(!weeklyReport)}>
+            <i />
+          </button>
+          {weeklyReport && <em>Your choice is saved, but weekly reports are not sent yet.</em>}
+        </div>
+        <details className="group-customers">
+          <summary>Customers in this group ({parties.length})</summary>
+          <label className="auth-field">
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search customers…" aria-label="Search customers" />
+          </label>
+          <div className="team-picks">
+            {shown.map((c) => (
+              <label key={c}>
+                <input type="checkbox" checked={parties.includes(c)} onChange={() => setParties(parties.includes(c) ? parties.filter((p) => p !== c) : [...parties, c])} />
+                <span>{c}</span>
+              </label>
+            ))}
+            {!shown.length && <p>{customers.length ? 'No customer matches.' : 'Customers appear here once TallyPrime has synced.'}</p>}
+          </div>
+        </details>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="group-submit">
+          <button type="submit" className="btn-primary" disabled={busy}>
+            {busy && <Loader2 size={13} className="spin" />} {group ? 'Save Group' : 'Add Group'}
+          </button>
+        </div>
       </form>
     </Modal>
   );

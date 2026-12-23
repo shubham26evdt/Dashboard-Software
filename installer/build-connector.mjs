@@ -3,8 +3,11 @@
 //   installer/out-connector/TallyConnector-Setup.exe   one file to put on the Tally PC (it unpacks and runs Setup)
 //   installer/out-connector/TallyConnector-Setup.zip   the same thing as a zip (unzip, then double-click Install.bat)
 //
-// Optional: make a setup that is already connected, so nobody has to type the address and key:
-//   npm run connector-installer -- --url http://192.168.1.10:4000 --key K7QM-X2PD-9TWA-HF4C
+// The one setup for everybody: it knows the dashboard's address, and each person types the username and password
+// they use on the dashboard:
+//   npm run connector-installer -- --url https://dashboard.example.com
+// Optional, to make one that is already connected to a single Tally (nobody types anything):
+//   npm run connector-installer -- --url https://dashboard.example.com --key K7QM-X2PD-9TWA-HF4C
 // The key is then inside the setup file: treat that file like a password.
 //
 // The package holds the connector, a copy of Node.js (nothing has to be installed first; the connector
@@ -54,9 +57,9 @@ copyDir(path.join(ROOT, 'connector'), APP);
 const url = flag('url');
 const key = flag('key');
 if (url || key) {
-  if (!url || !key) throw new Error('Give both --url and --key (or neither).');
-  fs.writeFileSync(path.join(APP, 'preset.json'), JSON.stringify({ dashboardUrl: url, key }, null, 2));
-  console.log(`  This setup is already connected to ${url}`);
+  if (!url) throw new Error('Give --url (the dashboard address) with --key.');
+  fs.writeFileSync(path.join(APP, 'preset.json'), JSON.stringify(key ? { dashboardUrl: url, key } : { dashboardUrl: url }, null, 2));
+  console.log(key ? `  This setup is already connected to ${url}` : `  This setup knows the dashboard address ${url}: each person only types their username and password.`);
 }
 
 step('Adding Node.js and the Windows scripts');
