@@ -8,7 +8,7 @@ $answer = Read-Host '  Type Y and press Enter to continue'
 if ($answer -notmatch '^[Yy]') { Write-Host '  Nothing was changed.'; exit 0 }
 
 & (Join-Path $here 'stop.ps1')
-foreach ($folder in 'Desktop', 'Startup') {
+foreach ($folder in 'Desktop', 'Programs', 'Startup') {
   $link = Join-Path ([Environment]::GetFolderPath($folder)) 'Tally Connector.lnk'
   if (Test-Path $link) { Remove-Item $link -Force }
 }

@@ -61,6 +61,10 @@ if (tally.ok) {
 }
 
 // -------------------------------------------------------------------- shortcuts
+// The icon is the connector's own logo (app\ui\connector.ico); a stock Windows icon if that file is missing.
+const logo = path.join(APP, 'ui', 'connector.ico');
+const icon = fs.existsSync(logo) ? logo : `${path.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'shell32.dll')},13`;
+
 function shortcut(folder, target, args, description) {
   const script = `
     $dir = [Environment]::GetFolderPath('${folder}')
@@ -69,7 +73,7 @@ function shortcut(folder, target, args, description) {
     $s.Arguments = '${ps(args)}'
     $s.WorkingDirectory = '${ps(HOME)}'
     $s.Description = '${ps(description)}'
-    $s.IconLocation = '${ps(path.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'shell32.dll'))},13'
+    $s.IconLocation = '${ps(icon)}'
     $s.WindowStyle = 7
     $s.Save()`;
   execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], { stdio: 'ignore' });
@@ -77,10 +81,13 @@ function shortcut(folder, target, args, description) {
 
 if (!env.TC_NO_SHORTCUTS) {
   try {
-    shortcut('Desktop', 'powershell.exe', `-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "${path.join(HOME, 'open-connector.ps1')}"`, 'Open the Tally Connector');
+    const open = `-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "${path.join(HOME, 'open-connector.ps1')}"`;
+    shortcut('Desktop', 'powershell.exe', open, 'Open the Tally Connector');
+    // 'Programs' is the Start menu, so pressing the Windows key and typing "Tally Connector" finds it.
+    shortcut('Programs', 'powershell.exe', open, 'Open the Tally Connector');
     shortcut('Startup', 'wscript.exe', `"${path.join(HOME, 'start-hidden.vbs')}"`, 'Starts the Tally Connector in the background');
     say();
-    say('  Added a "Tally Connector" icon to the Desktop. It also starts by itself when this computer starts.');
+    say('  Added a "Tally Connector" icon to the Desktop and the Start menu. It also starts by itself when this computer starts.');
   } catch {
     say('  (Could not create the shortcuts. Open the connector with the file "open-connector.ps1" in the Tally Connector folder.)');
   }
