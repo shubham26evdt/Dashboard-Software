@@ -41,8 +41,8 @@ export const DEFAULTS = {
   companies: [],
   /** ZIP Sync: TallyPrime's answers are compressed before they go to the dashboard (much less data on the internet). */
   zipSync: true,
-  /** Delay Time (ms): 0 = requests go to TallyPrime together; more = one at a time with this pause, to spare a slow or busy TallyPrime. */
-  delayMs: 0,
+  /** Delay Time (ms): 0 = requests go to TallyPrime together; more = one at a time with this pause, to spare a slow or busy TallyPrime (the default). */
+  delayMs: 250,
   /** Tally Backup: zip each added company's data folder once a day, onto `backupDrive`. */
   backup: false,
   backupDrive: 'C:',

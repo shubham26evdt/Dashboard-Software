@@ -264,7 +264,7 @@ export function createLink(store) {
       running = true;
       loop();
       checkTally(true);
-      monitor = setInterval(() => checkTally(), 10000);
+      monitor = setInterval(() => checkTally(), 30000);
     },
     stop() {
       running = false;

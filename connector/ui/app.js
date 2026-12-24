@@ -162,7 +162,7 @@ function companiesPage(s) {
       </div>
       ${html || empty}
     </div>
-    <div class="below"><button class="btn outline" id="syncNow">Manually Sync Now</button></div>`;
+    <div class="below"><button class="btn outline" id="syncNow">Manually Sync Now</button> <button class="btn outline" id="openDashboard">Open Dashboard</button></div>`;
 }
 
 let useKey = false; // the connect card: a connection key instead of the username and password
@@ -204,7 +204,7 @@ function settingsPage(s) {
       <h3>Advance Settings</h3>
       <div class="grid">
         ${toggle('zip', 'ZIP Sync:', c.zipSync, 'Compresses what is sent to the dashboard: much less internet data and faster syncs. Leave it on.')}
-        <div class="field" title="0 = requests go to TallyPrime together. More = one at a time, with this pause between them, for a slow or busy TallyPrime."><label for="delay">Delay Time (ms):</label><input id="delay" type="number" min="0" max="5000" step="50" value="${esc(c.delayMs)}" /></div>
+        <div class="field" title="One request at a time, with this pause between them, so TallyPrime is never flooded (250 is a good value). 0 = requests go to TallyPrime together."><label for="delay">Delay Time (ms):</label><input id="delay" type="number" min="0" max="5000" step="50" value="${esc(c.delayMs)}" /></div>
         ${toggle('backup', 'Tally Backup:', c.backup, 'Once a day, zips the data folder of each company that has a path (My Companies > Choose Path) onto the drive chosen here.')}
         <div class="field"><label for="drive">Select Drive :</label><select id="drive">${drives.map((d) => `<option ${d === c.backupDrive ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></div>
       </div>
@@ -439,6 +439,7 @@ async function connect() {
     return;
   }
   toast(result.company ? `Connected. The dashboard is showing ${result.company}.` : 'Connected.');
+  // The server has opened the dashboard in the browser by now.
   lastDrawn = '';
   refresh(true);
 }
@@ -539,6 +540,9 @@ document.addEventListener('click', async (event) => {
       return draw(true);
     case 'syncNow':
       return syncNow(target);
+    case 'openDashboard':
+      if (!linked()) return openModal('connect');
+      return api('/api/open-dashboard', {});
     case 'addCompanies':
       if (state.tally.reachable !== true) return openModal('connect');
       return openModal('add');

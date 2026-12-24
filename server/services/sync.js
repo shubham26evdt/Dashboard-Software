@@ -30,9 +30,7 @@ export const syncEvents = new EventEmitter();
 
 let snapshot = null;
 let fingerprint = null;
-let ledgerWarning = null;
-let stockWarning = null;
-let salesLinesWarning = null;
+const warnings = { ledgers: {}, stock: {}, salesLines: {} }; // the last message of each optional request, so it is logged once
 
 /** Voucher history window: drives last payments, invoices and receipts. */
 export const HISTORY_DAYS = 365;
@@ -92,32 +90,32 @@ async function runSync() {
   status.lastAttemptAt = now.toISOString();
 
   try {
-    const [rec, pay, groups, vouchers, companies, ledgers, stock, salesLines] = await Promise.all([
-      call(requests.billsReceivable(opts)),
-      call(requests.billsPayable(opts)),
-      call(requests.cashBankGroups(opts)),
-      call(requests.vouchers({ ...opts, from: historyFrom, to: today })),
-      call(requests.companies(opts)),
-      // Optional: only groups and vendor advances depend on it, so a Tally
-      // that rejects this TDL must not break the whole sync.
-      call(requests.partyLedgers(opts)).catch((err) => {
-        if (ledgerWarning !== err.message) console.warn(`[sync] Party ledgers unavailable: ${err.message}`);
-        ledgerWarning = err.message;
+    // Ask which companies are open first, on its own. TallyPrime can crash (c0000005) when a report is asked for
+    // while it is still starting up with no company loaded, so nothing else is sent until one is open.
+    const companies = await call(requests.companies(opts));
+    if (parseCompanies(companies).length === 0) {
+      throw new Error('No company is open in TallyPrime yet. Open your company in TallyPrime and the dashboard will read it.');
+    }
+
+    // One request at a time: TallyPrime answers one thing at a time anyway, and a pile of simultaneous requests
+    // is what its startup and busy moments cope with worst.
+    const rec = await call(requests.billsReceivable(opts));
+    const pay = await call(requests.billsPayable(opts));
+    const groups = await call(requests.cashBankGroups(opts));
+    const vouchers = await call(requests.vouchers({ ...opts, from: historyFrom, to: today }));
+    // The next three are optional: a TallyPrime that rejects one of them must not break the whole sync.
+    const optional = async (xml, what, warned) => {
+      try {
+        return await call(xml);
+      } catch (err) {
+        if (warned.message !== err.message) console.warn(`[sync] ${what} unavailable: ${err.message}`);
+        warned.message = err.message;
         return null;
-      }),
-      // Optional too: only the inventory figures use it.
-      call(requests.stockItems(opts)).catch((err) => {
-        if (stockWarning !== err.message) console.warn(`[sync] Stock items unavailable: ${err.message}`);
-        stockWarning = err.message;
-        return null;
-      }),
-      // Optional as well: only the "sold" figures on the Stock Items page use it.
-      call(requests.salesLines({ ...opts, from: historyFrom, to: today })).catch((err) => {
-        if (salesLinesWarning !== err.message) console.warn(`[sync] Sales lines unavailable: ${err.message}`);
-        salesLinesWarning = err.message;
-        return null;
-      }),
-    ]);
+      }
+    };
+    const ledgers = await optional(requests.partyLedgers(opts), 'Party ledgers', warnings.ledgers); // groups and vendor advances
+    const stock = await optional(requests.stockItems(opts), 'Stock items', warnings.stock); // the inventory figures
+    const salesLines = await optional(requests.salesLines({ ...opts, from: historyFrom, to: today }), 'Sales lines', warnings.salesLines); // "sold" on Stock Items
 
     const companyNames = parseCompanies(companies);
     const company = config.tallyCompany || companyNames[0] || 'TallyPrime';

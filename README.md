@@ -5,7 +5,7 @@ A business dashboard that works both ways with **TallyPrime**: it reads live dat
 ```
 ┌──────────────┐  XML over HTTP   ┌──────────────────┐   REST + SSE    ┌──────────────────┐
 │  TallyPrime  │ ◄──────────────► │  Connector API   │ ◄─────────────► │ React dashboard  │
-│ (or mock)    │   every 15 s     │  server/  :4000  │  /api, /events  │ client/  :5173   │
+│ (or mock)    │   every 60 s     │  server/  :4000  │  /api, /events  │ client/  :5173   │
 │ :9000        │                  │  + Postgres      │                 │ (Vite dev proxy) │
 └──────────────┘                  └──────────────────┘                 └──────────────────┘
 ```
@@ -86,7 +86,7 @@ This records a customer payment in the mock books. It settles the oldest bills f
 curl -X POST http://localhost:9000/__mock/receipt -H "Content-Type: application/json" -d "{\"amount\": 2500000, \"mode\": \"Cheque\"}"
 ```
 
-Within one sync interval (15 s), or straight away if you click the refresh button on the TallyPrime card in the sidebar, the dashboard shows these changes without a page reload:
+Within one sync interval (one minute), or straight away if you click the refresh button on the TallyPrime card in the sidebar, the dashboard shows these changes without a page reload:
 
 - Receivables drop to ₹8.40 Cr.
 - Cash & bank rises to ₹2.37 Cr.
@@ -346,7 +346,7 @@ The dashboard asks for something (a sync, an invoice to save, a bank-statement l
 | Page | What it shows |
 | --- | --- |
 | My Companies | "Your Tally is Connected / not Connected" with the reason in words, and the companies you add with **Add Companies** (from those open in TallyPrime): GSTIN, last synced, status (with a filter), number of ledgers, **Choose Path** (the company's TallyPrime data folder, for backups) and remove. The first company in the list is the one the dashboard reads (one per connection key); with none added it reads TallyPrime's active company. **Manually Sync Now** opens the 4-step connectivity checklist when TallyPrime or the dashboard is not answering |
-| Settings | TallyPrime's IP and port, **Sync Interval (m)**, **Auto Sync** and **Reverse Sync** (lets the dashboard write into TallyPrime; off = read only). *Advance Settings:* **ZIP Sync** (answers are gzipped on the way to the dashboard; on by default), **Delay Time (ms)** (0 = requests go to TallyPrime together; more = one at a time with that pause, for a slow TallyPrime), **Tally Backup** (daily) and **Select Drive**. Then the dashboard address and key |
+| Settings | TallyPrime's IP and port, **Sync Interval (m)**, **Auto Sync** and **Reverse Sync** (lets the dashboard write into TallyPrime; off = read only). *Advance Settings:* **ZIP Sync** (answers are gzipped on the way to the dashboard; on by default), **Delay Time (ms)** (250 by default: one request at a time with that pause, so TallyPrime is never flooded; 0 = requests go to it together), **Tally Backup** (daily) and **Select Drive**. Then the dashboard address and key |
 | Support | A live checklist, the 4 connectivity steps with what the connector sees now, and recent activity |
 | Tally Backup | A zip of each company's data folder in `<drive>\TallyConnectorBackup\<company>\`, made with Windows' own `tar.exe`; the newest 7 are kept. **Back up now** any time; with Tally Backup on, once a day by itself. TallyPrime may lock the files of an open company: the backup then says to close that company and try again |
 
@@ -392,7 +392,7 @@ Set these as environment variables or in `.env`:
 | `TALLY_CASH_LEDGER`, `TALLY_BANK_LEDGER` | `Cash`, *(empty)* | Where cash receipts and other receipts go. Empty bank = the first ledger under Bank Accounts |
 | `TALLY_GODOWN`, `TALLY_POST_GST` | `Main Location`, `off` | Godown used on stock vouchers; `on` also sends the GST rate of a new stock item |
 | `TALLY_SUSPENSE_LEDGER` | `Suspense` | The ledger bank statement lines go to when you choose to post them without one. Created under Suspense A/c if missing |
-| `SYNC_INTERVAL_MS` | `15000` | Poll interval while connected |
+| `SYNC_INTERVAL_MS` | `60000` | Poll interval while connected (one minute: gentle on TallyPrime) |
 | `TALLY_TIMEOUT_MS` | `20000` | Timeout per Tally request |
 | `PORT` | `4000` | Connector API port (the Vite proxy follows it) |
 | `DATABASE_URL` | *(empty)* | Postgres connection string. Empty = the built-in development database started by `npm run dev` |
@@ -419,7 +419,7 @@ Business rules are in `server/config.js`:
 
 ## Writing to TallyPrime
 
-The sync works both ways. What TallyPrime holds is read into the dashboard every 15 seconds, and what you create in the dashboard is written back into the company. Saving an entry on a Create Entries screen sends it to TallyPrime straight away, as an XML *import*, and the entry then records how that went. Whatever TallyPrime accepted comes back through the normal sync, so the Invoices, Receipts, Stock Items and Collection Center screens show it like anything else in the books.
+The sync works both ways. What TallyPrime holds is read into the dashboard every minute (one request at a time, and nothing is asked until a company is open), and what you create in the dashboard is written back into the company. Saving an entry on a Create Entries screen sends it to TallyPrime straight away, as an XML *import*, and the entry then records how that went. Whatever TallyPrime accepted comes back through the normal sync, so the Invoices, Receipts, Stock Items and Collection Center screens show it like anything else in the books.
 
 | Entry | What TallyPrime gets |
 | --- | --- |
@@ -439,7 +439,7 @@ The sync works both ways. What TallyPrime holds is read into the dashboard every
 
 - **Posted**: TallyPrime has it. Editing it changes it there too (a voucher is *altered*, a master is *altered*, renames included). Deleting it removes it there first: a voucher is *cancelled* (TallyPrime keeps its number), a ledger or stock item is *deleted*. If TallyPrime will not let it go, for example a ledger that has vouchers, you are asked whether to remove only the dashboard's copy.
 - **Error**: TallyPrime answered and refused. Its reason is shown in the dialog (the form stays open so you can fix it) and when you hover over the chip. Save again to send it again.
-- **Not synced**: saved here but not in TallyPrime. Either TallyPrime could not be reached, in which case it is tried again by itself after each successful sync (up to 6 times), or it was never sent (sample entries, or `TALLY_WRITE=off`). The top bar shows **N to send to TallyPrime**; click it to send them all (ledgers and stock items first).
+- **Not synced**: saved here but not in TallyPrime. Either TallyPrime could not be reached, in which case it is tried again by itself after each successful sync (about once a minute, for as long as it takes), or it was never sent (sample entries, or `TALLY_WRITE=off`). The top bar shows **N to send to TallyPrime**; click it to send them all (ledgers and stock items first).
 
 **Bank statements.** *Banking To Tally* reads an uploaded statement (.xls, .xlsx or .csv, up to 10 MB) into its transactions and posts them line by line.
 

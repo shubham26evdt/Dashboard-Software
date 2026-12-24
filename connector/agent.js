@@ -9,6 +9,7 @@
 // For IT staff and tests: TC_DASHBOARD_URL and TC_KEY fill in an empty setup; TC_TALLY_HOST, TC_TALLY_PORT,
 // TC_UI_PORT and TC_HOME change the Tally address, the window's port and where settings are saved.
 
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -129,6 +130,18 @@ async function dailyBackups() {
   }
 }
 
+/** Shows the dashboard in the PC's own browser (TC_NO_BROWSER=1 keeps this quiet, for tests). */
+function openDashboard(url) {
+  if (!url || process.env.TC_NO_BROWSER) return false;
+  const [command, args] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  try {
+    spawn(command, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const routes = {
   'GET /api/state': async () => [200, view()],
 
@@ -153,7 +166,9 @@ const routes = {
     if (!result.ok) return [200, result];
     store.set({ dashboardUrl, key, ...who });
     link.note(`Connected to the dashboard at ${dashboardUrl}${who.accountUser ? ` as ${who.accountUser}` : ''}.`);
-    return [200, { ok: true, company: result.company ?? null }];
+    // Once the details are in, the dashboard opens in the browser.
+    const opened = openDashboard(dashboardUrl);
+    return [200, { ok: true, company: result.company ?? null, opened }];
   },
 
   'POST /api/settings': async (body) => {
@@ -166,6 +181,11 @@ const routes = {
   },
 
   'POST /api/sync': async () => [200, await link.syncNow()],
+
+  'POST /api/open-dashboard': async () => {
+    const url = store.get().dashboardUrl;
+    return url ? [200, { ok: openDashboard(url) }] : [400, { ok: false, error: 'Connect to the dashboard first.' }];
+  },
 
   // Add Companies: from the companies open in TallyPrime. The first one in the list is the one the dashboard reads.
   'POST /api/companies/add': async (body) => {

@@ -106,7 +106,7 @@ export const config = {
     /** Send the GST rate of a new stock item too (needs GST switched on in the company). */
     gstOnStockItems: (process.env.TALLY_POST_GST || 'off').trim().toLowerCase() === 'on',
   },
-  syncIntervalMs: positive(process.env.SYNC_INTERVAL_MS, 15_000),
+  syncIntervalMs: positive(process.env.SYNC_INTERVAL_MS, 60_000),
   tallyTimeoutMs: positive(process.env.TALLY_TIMEOUT_MS, 20_000),
   port: positive(process.env.PORT, 4000),
   /**

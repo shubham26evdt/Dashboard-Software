@@ -9,8 +9,8 @@
 //   (A customer's saved contacts and payment term are sent to their ledger the same way, with a state of their own.)
 //   approved    The same for a purchase bill, which waits for a person to approve it first.
 //
-// An entry that could not be sent only because TallyPrime was unreachable is tried again after every
-// successful sync. One that was never tried (for example a sample entry) waits until someone sends it.
+// An entry that could not be sent only because TallyPrime was unreachable (or the connector's Reverse Sync was off) is
+// tried again after every successful sync, until it is in. One that was never tried (for example a sample entry) waits until someone sends it.
 
 import { EventEmitter } from 'node:events';
 import { config } from '../config.js';
@@ -33,8 +33,12 @@ const hasWork = (e) => e.kind !== 'bank-statements' || lineCounts(e.id).total > 
 const canSend = (e) => isPostable(e.kind) && hasWork(e) && !(NEEDS_APPROVAL.includes(e.kind) && e.status === 'review');
 /** Not in TallyPrime (yet): never sent, could not be reached, or refused. */
 const isUnsent = (e) => canSend(e) && ['not_synced', 'approved', 'error'].includes(e.status);
-/** Could not be reached on an earlier try: worth trying again by itself. */
-const retryable = (e) => canSend(e) && ['not_synced', 'approved'].includes(e.status) && e.tallyTries > 0 && e.tallyTries < 6;
+/**
+ * Could not be reached on an earlier try: tried again by itself after every sync (so about once a minute), for as
+ * long as it takes: TallyPrime or the connector may be off for hours. There is no limit on the number of tries,
+ * because a first send that may have got through is looked for in TallyPrime before it is created again.
+ */
+const retryable = (e) => canSend(e) && ['not_synced', 'approved'].includes(e.status) && e.tallyTries > 0;
 
 export function outboxStatus() {
   if (!config.tallyWrite.enabled) return { enabled: false, waiting: 0, failed: 0 };
@@ -289,7 +293,8 @@ async function attempt(id) {
       tallyError: err.message,
       tallyTries: tries,
     });
-    console.warn(`[tally] Could not send ${entry.kind} ${entry.number || entry.party}: ${err.message}`);
+    // A waiting entry is tried every minute: say so once, not every time.
+    if (entry.tallyError !== err.message) console.warn(`[tally] Could not send ${entry.kind} ${entry.number || entry.party}: ${err.message}`);
   }
   const saved = await updateEntry(id, changes);
   if (entry.kind === 'ledger') forgetLedgerNames();
