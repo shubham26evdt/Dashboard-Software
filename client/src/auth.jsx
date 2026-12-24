@@ -1,5 +1,7 @@
 // Sign-in. The dashboard is only put on screen for a signed-in account, so nothing is fetched before that.
-// Signing out, or changing which client is shown, reloads the page: nothing from before stays in memory.
+// A refresh keeps the sign-in. It lasts until the browser is closed, or for days when "Keep me signed in on this device"
+// is ticked (the server decides how long). Signing out, or changing which client is shown, reloads the page: nothing
+// from before stays in memory.
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
@@ -14,15 +16,6 @@ const AuthContext = createContext({ authEnabled: false, user: null, workspace: n
  * looked at, access, can(feature), signOut, ... }. `can` is for showing and hiding; the server is what enforces it.
  */
 export const useAuth = () => useContext(AuthContext);
-
-/**
- * A refresh, or a page opened afresh, asks for the sign-in again: the sign-in is ended before the page loads. The one
- * exception is the reload the dashboard makes itself when the administrator switches to a client's dashboard (openClient).
- * It is read once, when the page loads, because React runs effects twice in development.
- */
-const KEEP_KEY = 'td-keep-signed-in';
-let keepThisLoad = sessionStorage.getItem(KEEP_KEY) === '1';
-sessionStorage.removeItem(KEEP_KEY);
 
 function reloadAtStart() {
   window.location.hash = '';
@@ -41,7 +34,6 @@ function signOut() {
 /** Shows a client's dashboard in this tab (administrator only); '' goes back to the dashboard's own. */
 function openClient(id) {
   setWorkspaceId(id);
-  sessionStorage.setItem(KEEP_KEY, '1');
   reloadAtStart();
 }
 
@@ -57,15 +49,9 @@ export default function AuthGate({ children }) {
 
   const load = useCallback(() => {
     setUnreachable(false);
-    const start = keepThisLoad
-      ? Promise.resolve()
-      : api('/auth/logout', { method: 'POST' })
-          .catch(() => {})
-          .then(() => setWorkspaceId(''));
-    start
-      .then(() => api('/auth/me'))
+    api('/auth/me')
       .then((answer) => {
-        keepThisLoad = false;
+        // The client chosen in this tab is only kept while the server still accepts it.
         if (!answer.workspace) setWorkspaceId('');
         setMe(answer);
       })
@@ -109,12 +95,12 @@ export default function AuthGate({ children }) {
     return () => window.removeEventListener(REPLACED_EVENT, stop);
   }, []);
 
-  // No automatic reload here: loading the page signs out whoever is signed in, which is now the other account.
+  // No automatic reload here: the browser's sign-in is now the other account's, and the person should see that first.
   if (replaced) {
     return (
-      <AuthShell title="Signed out in this tab" lead="Another account signed in on this browser, and a browser holds only one sign-in at a time. To use both together, open one of them in a private window or another browser.">
+      <AuthShell title="Another account signed in" lead="Another account signed in on this browser, and a browser holds only one sign-in at a time. To use both together, open one of them in a private window or another browser.">
         <button type="button" className="btn-primary auth-submit" onClick={() => window.location.reload()}>
-          Sign in here instead
+          Continue with the account that signed in
         </button>
       </AuthShell>
     );
@@ -224,6 +210,7 @@ function PasswordInput({ label, value, onChange, autoComplete, autoFocus }) {
 function Login({ onSignedIn }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -232,7 +219,7 @@ function Login({ onSignedIn }) {
     setBusy(true);
     setError('');
     try {
-      onSignedIn(await api('/auth/login', { method: 'POST', body: { username, password } }));
+      onSignedIn(await api('/auth/login', { method: 'POST', body: { username, password, remember } }));
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -255,6 +242,10 @@ function Login({ onSignedIn }) {
           />
         </label>
         <PasswordInput label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+        <label className="auth-remember">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          <span>Keep me signed in on this device</span>
+        </label>
         {error && (
           <p className="form-error" role="alert">
             {error}

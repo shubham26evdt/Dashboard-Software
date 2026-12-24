@@ -59,6 +59,22 @@
   font-size: 13px;
 }
 
+.auth-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 14px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.auth-remember input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #3f5af0;
+}
+
 .auth-field input:focus-visible {
   border-color: var(--focus);
   outline: 2px solid var(--focus);

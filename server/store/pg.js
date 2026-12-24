@@ -239,6 +239,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   account_id text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
   expires_at timestamptz NOT NULL
 );
+-- "Keep me signed in": such a sign-in lasts days, renewed each time it is used.
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS remember boolean NOT NULL DEFAULT false;
 
 -- What each access type may do, which users are assigned to which Tally groups, and the admin's own groups of
 -- customers. Kept apart from the settings table, which the demo data replaces every month.

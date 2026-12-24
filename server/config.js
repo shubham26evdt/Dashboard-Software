@@ -136,6 +136,14 @@ export const config = {
      */
     adminStartPassword: process.env.ADMIN_START_PASSWORD || '',
     /**
+     * "Keep me signed in on this device": how many days a sign-in lasts without being used (each visit renews it).
+     * 0 switches the option off, and every sign-in then ends when the browser is closed or after 12 hours.
+     */
+    rememberDays: (() => {
+      const n = Number(process.env.REMEMBER_DAYS ?? 7);
+      return Number.isFinite(n) ? Math.min(90, Math.max(0, n)) : 7;
+    })(),
+    /**
      * The super admin: whoever supplies the dashboard. There is one only when a password for it is given, either
      * plainly (applied at every start) or as the hash the installer puts in (applied when it changes).
      */

@@ -13,6 +13,8 @@ import { hashPassword, randomCode, verifyPassword } from './passwords.js';
 
 /** A sign-in ends when the browser is closed (see setCookie) and, if the browser stays open, after this long. */
 export const SESSION_MS = 12 * 3_600_000;
+/** "Keep me signed in on this device": it lasts this long without being used, and each visit renews it. 0 = off. */
+export const REMEMBER_MS = Math.round(config.auth.rememberDays * 24 * 3_600_000);
 const MIN_PASSWORD = 8;
 /** Users an admin may add, until the super admin says otherwise (no limit when there is no super admin). */
 const DEFAULT_SLOTS = 5;
@@ -320,10 +322,11 @@ export const noteLogin = (account) => save({ ...getAccount(account.id), lastLogi
 
 // ---------------------------------------------------------------- sessions
 
-export async function createSession(accountId) {
+export async function createSession(accountId, remember = false) {
   const token = crypto.randomBytes(32).toString('base64url');
-  const session = { hash: sha256(token), accountId, expiresAt: new Date(Date.now() + SESSION_MS).toISOString(), lastSeen: Date.now() };
-  await query('INSERT INTO sessions (token_hash, account_id, expires_at) VALUES ($1, $2, $3)', [session.hash, accountId, session.expiresAt]);
+  remember = remember === true && REMEMBER_MS > 0;
+  const session = { hash: sha256(token), accountId, remember, expiresAt: new Date(Date.now() + (remember ? REMEMBER_MS : SESSION_MS)).toISOString(), lastSeen: Date.now() };
+  await query('INSERT INTO sessions (token_hash, account_id, expires_at, remember) VALUES ($1, $2, $3, $4)', [session.hash, accountId, session.expiresAt, remember]);
   sessions.set(session.hash, session);
   return token;
 }
@@ -336,8 +339,16 @@ export function sessionFor(token) {
   const account = accounts.get(session.accountId);
   if (!account || Date.parse(session.expiresAt) < Date.now() || !mayUse(account)) return null;
   session.lastSeen = Date.now();
+  // A kept sign-in is renewed by use (at most once in a while, to spare the database).
+  if (session.remember && REMEMBER_MS > 0 && Date.parse(session.expiresAt) - Date.now() < REMEMBER_MS - Math.min(3_600_000, REMEMBER_MS / 10)) {
+    session.expiresAt = new Date(Date.now() + REMEMBER_MS).toISOString();
+    query('UPDATE sessions SET expires_at = $2 WHERE token_hash = $1', [session.hash, session.expiresAt]).catch(() => {});
+  }
   return { session, account };
 }
+
+/** How long the browser should keep the cookie of this sign-in, in seconds; null = until the browser is closed. */
+export const cookieSeconds = (session) => (session.remember && REMEMBER_MS > 0 ? Math.round(REMEMBER_MS / 1000) : null);
 
 /** Whether an account may be signed in: switched on, and (for a client's user) the client too. */
 export function mayUse(account) {
@@ -462,10 +473,10 @@ async function ensureSuperAdmin() {
 
 export async function loadAccounts() {
   for (const row of (await query('SELECT * FROM accounts')).rows) accounts.set(row.id, fromRow(row));
-  // Also ends sign-ins made when they lasted longer than SESSION_MS (a week), so a shorter limit applies to everyone at once.
-  await query('DELETE FROM sessions WHERE expires_at < now() OR expires_at > $1', [new Date(Date.now() + SESSION_MS + 60_000).toISOString()]);
+  // Ends what has run out, and any ordinary sign-in made when those lasted longer than SESSION_MS.
+  await query('DELETE FROM sessions WHERE expires_at < now() OR (NOT remember AND expires_at > $1)', [new Date(Date.now() + SESSION_MS + 60_000).toISOString()]);
   for (const r of (await query('SELECT * FROM sessions')).rows) {
-    sessions.set(r.token_hash, { hash: r.token_hash, accountId: r.account_id, expiresAt: r.expires_at });
+    sessions.set(r.token_hash, { hash: r.token_hash, accountId: r.account_id, remember: r.remember === true && REMEMBER_MS > 0, expiresAt: r.expires_at });
   }
   await ensureAdmin();
   await ensureSuperAdmin();

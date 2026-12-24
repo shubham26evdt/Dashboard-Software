@@ -217,6 +217,9 @@ export async function mountSignIn(app) {
   const json = express.json({ limit: '20kb' });
 
   app.get('/api/auth/me', (req, res) => {
+    // Each visit renews the cookie of a kept sign-in, so it lasts as long as the server keeps it.
+    const kept = req.signedIn && accounts.cookieSeconds(req.signedIn.session);
+    if (kept) setCookie(req, res, readCookie(req), kept);
     res.json(req.signedIn ? me(req.signedIn, req) : { authEnabled: true, user: null, workspace: null });
   });
 
@@ -236,10 +239,11 @@ export async function mountSignIn(app) {
     if (!accounts.mayUse(account)) return res.status(403).json({ error: 'This sign-in has not been switched on. Ask your administrator.' });
 
     attempts.delete(who);
-    const token = await accounts.createSession(account.id);
+    const token = await accounts.createSession(account.id, req.body?.remember === true);
     await accounts.noteLogin(account);
-    setCookie(req, res, token, null);
-    res.json(me(accounts.sessionFor(token), req));
+    const made = accounts.sessionFor(token);
+    setCookie(req, res, token, accounts.cookieSeconds(made.session));
+    res.json(me(made, req));
   }));
 
   app.post('/api/auth/logout', route(async (req, res) => {

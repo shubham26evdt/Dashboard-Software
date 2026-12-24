@@ -274,7 +274,12 @@ The starting password stays in `app\.env` as `ADMIN_START_PASSWORD` and is only 
 
 The dashboard asks for a sign-in. There is one **administrator**, the **users** they add (see [Users and permissions](#users-and-permissions)), optionally a **super admin** above them, and one account for each **client** whose TallyPrime connects through the [Tally Connector](#tally-connector-when-the-dashboard-cannot-reach-the-tally-pc).
 
-**How long a sign-in lasts.** Every time the page loads (a refresh, a new tab, a pasted link, reopening the browser) the dashboard asks for the sign-in again, because loading the page ends the previous one (`auth.jsx`). The only reload that keeps it is the one the dashboard makes itself when the administrator opens a client. As a backstop, the browser forgets the sign-in when it is closed and the server ends it after 12 hours (`SESSION_MS` in `server/auth/accounts.js`). Opening a second tab signs the first one out, since they share one sign-in.
+**How long a sign-in lasts.** A refresh keeps the sign-in. The sign-in screen has a tickbox, "Keep me signed in on this device", ticked by default:
+
+- **Ticked** — the sign-in lasts `REMEMBER_DAYS` (default 7) days without being used, and every visit renews it, so a phone or PC that is opened now and then stays signed in. It survives closing the browser.
+- **Not ticked** (a shared or public PC) — the sign-in ends when the browser is closed, and in any case after 12 hours (`SESSION_MS` in `server/auth/accounts.js`).
+
+"Sign out" ends it at once, and so does changing the password (every other sign-in of that account ends). A browser holds one sign-in at a time: signing in as another account in the same browser replaces the first (use a private window to be in two at once). `REMEMBER_DAYS=0` switches the tickbox's effect off, so every sign-in ends when the browser is closed. Only a hash of the sign-in key is stored on the server, in the `sessions` table.
 
 **Administrator.** The first start creates the username `admin` with a random password and writes both to `<data folder>/admin-login.txt`. You choose your own password at the first sign-in, and the file is deleted. If the password is forgotten, set `ADMIN_PASSWORD` in `.env` and restart.
 
@@ -376,6 +381,7 @@ Set these as environment variables or in `.env`:
 | `AUTH` | `on` | `off` removes the sign-in and the client accounts |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | `admin`, *(random, in `<data>/admin-login.txt`)* | The administrator sign-in. A set `ADMIN_PASSWORD` is applied on every start |
 | `CLIENT_PORT_BASE` | `4600` | Each client's own dashboard takes three local ports from here up |
+| `REMEMBER_DAYS` | `7` | How many days a "Keep me signed in on this device" sign-in lasts without being used (every visit renews it). `0` = the tickbox does nothing, and every sign-in ends when the browser is closed (at most 12 hours) |
 | `TRUST_PROXY` | `loopback` | Whose word to take about who is calling. The default trusts a program on the same PC (a Cloudflare tunnel, nginx), so the sign-in limit counts each visitor on their own and not the tunnel. `false` = the dashboard is reached directly; a number or address for a proxy on another machine |
 | `LISTEN_HOST` | *(all addresses)* | `127.0.0.1` accepts connections from this computer only |
 | `TALLY_URL` | `http://localhost:9000` | TallyPrime HTTP endpoint |
