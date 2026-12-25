@@ -14,14 +14,20 @@ export function describeFailure(err, url) {
   return { code: code ?? 'NETWORK', message: `Could not talk to TallyPrime at ${url}: ${err.cause?.message ?? err.message}` };
 }
 
-/** Is TallyPrime's server answering here? ("TallyPrime Server is Running") */
-export async function ping(url) {
+/**
+ * Is TallyPrime's server answering here? ("TallyPrime Server is Running")
+ * TallyPrime does one thing at a time, so it can stay silent for a while when it is busy with a report or waiting
+ * for a click on a message box: the default wait is long, and a failure says why (`code` is "TIMEOUT" when it was
+ * only silent, anything else when nothing answered at all).
+ */
+export async function ping(url, timeoutMs = 15000) {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     const text = await res.text();
-    return /running/i.test(text) ? { ok: true } : { ok: false, error: `${url} answered, but not like TallyPrime ("${text.replace(/<[^>]+>/g, '').trim().slice(0, 60)}").` };
+    return /running/i.test(text) ? { ok: true } : { ok: false, code: 'NOTTALLY', error: `${url} answered, but not like TallyPrime ("${text.replace(/<[^>]+>/g, '').trim().slice(0, 60)}").` };
   } catch (err) {
-    return { ok: false, error: describeFailure(err, url).message };
+    const { code, message } = describeFailure(err, url);
+    return { ok: false, code, error: message };
   }
 }
 

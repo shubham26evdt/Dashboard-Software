@@ -72,7 +72,9 @@ function health(s) {
   if (s.dashboard.status !== 'connected' || s.tally.reachable === null) return { ok: false, reason: 'Connecting...', wait: true };
   if (s.server.lastError && !s.server.connected && !s.server.lastSyncAt) return { ok: false, reason: `The dashboard could not read TallyPrime yet: ${s.server.lastError}` };
   const every = s.settings.autoSync ? `The dashboard reads TallyPrime every ${s.settings.intervalMinutes} minute${s.settings.intervalMinutes === 1 ? '' : 's'}.` : 'Auto Sync is off: the dashboard reads TallyPrime only when you press "Manually Sync Now".';
-  return { ok: true, reason: `Linked to your dashboard at ${s.settings.dashboardUrl}. ${every}` };
+  // TallyPrime does one thing at a time: while it is busy (or a message box is waiting there) it stays quiet for a while. That is not a break.
+  const busy = s.tally.busy ? ' TallyPrime is busy at the moment (or a message box is waiting for a click): the link stays on.' : '';
+  return { ok: true, reason: `Linked to your dashboard at ${s.settings.dashboardUrl}. ${every}${busy}` };
 }
 
 /** The status of one company row: { kind: 'ok' | 'bad' | 'wait' | 'idle', label, title, synced }. */
@@ -136,7 +138,9 @@ function companiesPage(s) {
     : `<div class="empty">${
         s.tally.reachable === false
           ? 'No company to show yet: TallyPrime is not answering. Open TallyPrime, load your company and switch its server on (see Support).'
-          : 'No company is open in TallyPrime. Open your company there, then press Add Companies.'
+          : s.tally.settling
+            ? 'TallyPrime has just started answering. The connector waits a moment before it reads the company list, so TallyPrime is never asked for anything while it is still opening.'
+            : 'No company is open in TallyPrime. Open your company there, then press Add Companies.'
       }</div>`;
 
   const allTicked = added.length > 0 && added.every((c) => selected.has(c.name));
@@ -284,7 +288,7 @@ function checklist(s) {
   const seen = (ok, yes, no) => (ok === null ? '' : `<span class="status${ok ? '' : ' bad'}">${esc(ok ? yes : no)}</span>`);
   return `<ol>
     <li><b>Check if the companies are open in Tally.</b><span>Ensure that the required company is open in TallyPrime before proceeding.</span>
-      <span>${seen(s.tally.reachable ? open.length > 0 : null, `Open now: ${open.map((c) => c.name).join(', ')}`, 'No company is open in TallyPrime.')}</span></li>
+      <span>${seen(s.tally.reachable && !s.tally.settling ? open.length > 0 : null, `Open now: ${open.map((c) => c.name).join(', ')}`, 'No company is open in TallyPrime.')}</span></li>
     <li><b>Ensure the ODBC port is configured.</b><span>Go to TallyPrime &gt; F1 (Help) &gt; Settings &gt; Connectivity &gt; Client/Server Configuration. Set 'TallyPrime acts as' to 'Both', 'Enable ODBC' to Yes and Port to ${esc(s.settings.tallyPort)}. Then restart TallyPrime.</span>
       <span>${seen(s.tally.reachable, `TallyPrime answers at ${s.tallyUrl}.`, s.tally.error || `Nothing answers at ${s.tallyUrl}.`)}</span></li>
     <li><b>Close Tally on other systems in Multi-User mode.</b><span>If you use TallyPrime in multi-user mode, close it on all other systems and restart it on this PC, where the Tally Connector runs.</span></li>
