@@ -141,12 +141,22 @@ export function parseCashBankLedgers(envelope) {
  */
 const isYes = (node) => /^yes$/i.test(textOf(node).trim());
 
+/**
+ * The ledger lines of a voucher. TallyPrime can send the same lines twice, in ALLLEDGERENTRIES.LIST (all of
+ * them) and again in LEDGERENTRIES.LIST (some of them): reading both would count every tax twice. Read the full
+ * list when it is there, and the other one only when it is not.
+ */
+const ledgerEntriesOf = (v) => {
+  const all = asArray(v['ALLLEDGERENTRIES.LIST']);
+  return all.length ? all : asArray(v['LEDGERENTRIES.LIST']);
+};
+
 export function parseVouchers(envelope) {
   // A cancelled voucher stays in Tally's books with its number, and an optional one is waiting there to be
   // made regular: neither counts for anything.
   return findAll(envelope, 'VOUCHER').filter((v) => !isYes(v.ISCANCELLED) && !isYes(v.ISOPTIONAL)).map((v) => {
     const party = textOf(v.PARTYLEDGERNAME);
-    const entries = [...asArray(v['ALLLEDGERENTRIES.LIST']), ...asArray(v['LEDGERENTRIES.LIST'])];
+    const entries = ledgerEntriesOf(v);
     const partyEntry = entries.find((e) => textOf(e.LEDGERNAME) === party);
     const allocations = asArray(partyEntry?.['BILLALLOCATIONS.LIST'])
       .map((a) => ({ ref: textOf(a.NAME), amount: Math.abs(parseAmount(a.AMOUNT)), type: textOf(a.BILLTYPE) }))
@@ -315,7 +325,7 @@ export function parseInvoiceDetail(envelope) {
   });
 
   const taxes = [];
-  for (const e of [...asArray(v['ALLLEDGERENTRIES.LIST']), ...asArray(v['LEDGERENTRIES.LIST'])]) {
+  for (const e of ledgerEntriesOf(v)) {
     const ledger = textOf(e.LEDGERNAME);
     const kind = ledger.match(/\b(CGST|SGST|UTGST|IGST|CESS)\b/i)?.[1]?.toUpperCase();
     if (!kind || ledger === party) continue;
