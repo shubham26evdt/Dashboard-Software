@@ -15,6 +15,7 @@ import {
   isoDate,
   parseBills,
   parseCashBank,
+  parseCashBankLedgers,
   parseCompanies,
   parseCompanyInfo,
   parseInvoiceDetail,
@@ -30,7 +31,7 @@ export const syncEvents = new EventEmitter();
 
 let snapshot = null;
 let fingerprint = null;
-const warnings = { ledgers: {}, stock: {}, salesLines: {} }; // the last message of each optional request, so it is logged once
+const warnings = { ledgers: {}, stock: {}, salesLines: {}, cashBankLedgers: {} }; // the last message of each optional request, so it is logged once
 
 /** Voucher history window: drives last payments, invoices and receipts. */
 export const HISTORY_DAYS = 365;
@@ -116,6 +117,7 @@ async function runSync() {
     const ledgers = await optional(requests.partyLedgers(opts), 'Party ledgers', warnings.ledgers); // groups and vendor advances
     const stock = await optional(requests.stockItems(opts), 'Stock items', warnings.stock); // the inventory figures
     const salesLines = await optional(requests.salesLines({ ...opts, from: historyFrom, to: today }), 'Sales lines', warnings.salesLines); // "sold" on Stock Items
+    const cashBankLedgers = await optional(requests.cashBankLedgers(opts), 'Cash and bank accounts', warnings.cashBankLedgers); // the Cash & Bank page
 
     const companyNames = parseCompanies(companies);
     const company = config.tallyCompany || companyNames[0] || 'TallyPrime';
@@ -126,6 +128,7 @@ async function runSync() {
       receivables: parseBills(rec, 'receivable', today),
       payables: parseBills(pay, 'payable', today),
       cashBank: parseCashBank(groups),
+      cashBankLedgers: cashBankLedgers ? parseCashBankLedgers(cashBankLedgers) : null, // null: this TallyPrime would not list them
       vouchers: parseVouchers(vouchers),
       ledgers: ledgers ? parseLedgers(ledgers) : [],
       companyInfo: parseCompanyInfo(companies, company),

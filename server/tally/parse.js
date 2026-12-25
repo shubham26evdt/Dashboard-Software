@@ -124,6 +124,17 @@ export function parseCashBank(envelope) {
   return { groups, total: round2(-groups.reduce((s, g) => s + g.closing, 0)) };
 }
 
+/** The ledgers under those groups, one per cash or bank account. `closing` keeps Tally's sign (debit = negative). */
+export function parseCashBankLedgers(envelope) {
+  return findAll(envelope, 'LEDGER')
+    .map((l) => ({
+      name: l['@NAME'] ?? textOf(l.NAME),
+      group: textOf(l.PARENT),
+      closing: parseAmount(l.CLOSINGBALANCE),
+    }))
+    .filter((l) => l.name);
+}
+
 /**
  * Vouchers with their party bill allocations (invoice refs, credit period)
  * and, for receipts, the payment mode from the bank allocation.

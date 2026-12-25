@@ -104,6 +104,7 @@ function CashflowIntelligence({ data }) {
       icon: Landmark,
       tone: 'green',
       label: 'Cash & Bank',
+      link: 'cash-bank',
       value: formatRupees(data.cash?.value),
       foot: data.cash?.healthy ? <Delta up tone="green">Healthy</Delta> : <Delta up={false} tone="red">Low</Delta>,
     },
@@ -123,8 +124,8 @@ function CashflowIntelligence({ data }) {
       <div className="ix-grid five">
         {cards.map((c) => {
           const Icon = c.icon;
-          return (
-            <div className="ix-card ix-kpi" key={c.key}>
+          const body = (
+            <>
               <div className="ix-kpi-label">
                 <span className={`ix-icon ${c.tone}`}>
                   <Icon size={15} strokeWidth={2.2} />
@@ -133,6 +134,15 @@ function CashflowIntelligence({ data }) {
               </div>
               <strong className={c.valueTone ?? ''}>{c.value}</strong>
               {c.foot}
+            </>
+          );
+          return c.link ? (
+            <a className="ix-card ix-kpi ix-link" href={`#/${c.link}`} title="See each cash and bank account" key={c.key}>
+              {body}
+            </a>
+          ) : (
+            <div className="ix-card ix-kpi" key={c.key}>
+              {body}
             </div>
           );
         })}

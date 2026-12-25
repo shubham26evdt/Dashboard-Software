@@ -78,6 +78,24 @@
   color: #2f3cb0 !important;
 }
 
+/* a card that opens the page behind its figure */
+.ix-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+
+.ix-link:hover {
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-1px);
+}
+
+.ix-link:focus-visible {
+  outline: 2px solid var(--brand-indigo);
+  outline-offset: 2px;
+}
+
 /* KPI cards (cashflow intelligence) */
 .ix-kpi {
   display: flex;

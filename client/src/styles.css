@@ -894,6 +894,37 @@ kbd {
   min-width: 0;
 }
 
+/* a card that opens the page behind its figure */
+.kpi-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.kpi-link:hover {
+  border-color: var(--brand-indigo-line);
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-1px);
+}
+
+.kpi-link:focus-visible,
+.net-link:focus-visible {
+  outline: 2px solid var(--brand-indigo);
+  outline-offset: 2px;
+}
+
+.net-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.net-link:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 .kpi-top {
   display: flex;
   align-items: flex-start;

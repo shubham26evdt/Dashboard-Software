@@ -2,6 +2,7 @@ import {
   ArrowDownToLine,
   ArrowLeftRight,
   ArrowRightLeft,
+  Banknote,
   Book,
   Box,
   CircleCheck,
@@ -69,6 +70,7 @@ export const MENU = [
       { id: 'purchases/debit-notes', label: 'Debit Notes', icon: StickyNote },
     ],
   },
+  { id: 'cash-bank', label: 'Cash & Bank', icon: Banknote, accent: 'green' },
   {
     id: 'banking',
     label: 'Banking To Tally',

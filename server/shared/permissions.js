@@ -123,6 +123,7 @@ export const ROUTE_KEYS = {
   'sales/invoices': ['view.invoices'],
   'sales/receipts': ['view.receipts'],
   'sales/ledgers': ['view.customers'],
+  'cash-bank': ['cash.bank'],
   'entries/invoice': ['create.invoice'],
   'entries/sales-order': ['create.sales-order'],
   'entries/ledger': ['create.ledger'],

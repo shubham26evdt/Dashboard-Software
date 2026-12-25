@@ -126,19 +126,23 @@ function NetWorkingCard({ net }) {
           <span>Payables</span>
           <strong>{formatINR(net.payables)}</strong>
         </div>
-        <div className="net-tile">
+        <a className="net-tile net-link" href="#/cash-bank" title="See each cash and bank account">
           <span>Cash &amp; Bank</span>
           <strong>{formatINR(net.cashAndBank)}</strong>
-        </div>
+        </a>
       </div>
     </article>
   );
 }
 
+/** Cards that open a page with the figures behind them. */
+const KPI_LINKS = { cash: { to: 'cash-bank', title: 'See each cash and bank account' } };
+
 function KpiCard({ kpi }) {
   const Icon = KPI_ICONS[kpi.icon] ?? FileText;
-  return (
-    <article className="kpi-card">
+  const link = KPI_LINKS[kpi.key];
+  const body = (
+    <>
       <div className="kpi-top">
         <span className={`kpi-icon tone-${kpi.tone}`}>
           <Icon size={16} strokeWidth={2.3} />
@@ -147,7 +151,14 @@ function KpiCard({ kpi }) {
       </div>
       <div className="kpi-value">{kpi.format === 'inr' ? formatINR(kpi.value) : kpi.value.toLocaleString('en-IN')}</div>
       <div className="kpi-label">{kpi.label}</div>
-    </article>
+    </>
+  );
+  return link ? (
+    <a className="kpi-card kpi-link" href={`#/${link.to}`} title={link.title}>
+      {body}
+    </a>
+  ) : (
+    <article className="kpi-card">{body}</article>
   );
 }
 

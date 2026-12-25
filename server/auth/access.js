@@ -103,6 +103,7 @@ const FIXED = {
   'GET /invoices': ['view.invoices'],
   'GET /invoices/detail': ['view.invoices'],
   'GET /ledgers': ['view.customers'],
+  'GET /cash-bank': ['cash.bank'],
   'GET /receipts': ['view.receipts'],
   'GET /reports': REPORT_KEYS,
   'GET /stock': ['stock.items'],

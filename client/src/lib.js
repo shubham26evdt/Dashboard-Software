@@ -55,6 +55,8 @@ export const completeFollowUp = (id) => api(`/followups/${encodeURIComponent(id)
 export const getCollections = () => api('/collections');
 export const getInvoices = () => api('/invoices');
 export const getLedgers = () => api('/ledgers');
+/** Each cash and bank account with its balance (needs the "Cash & Bank Balance" permission). */
+export const getCashBank = () => api('/cash-bank');
 export const getReceipts = () => api('/receipts');
 /** Stock items; `from` / `to` ("YYYY-MM-DD") limit the sales figures to that period. */
 export function getStock({ from, to } = {}) {

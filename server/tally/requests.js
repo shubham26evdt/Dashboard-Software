@@ -117,6 +117,19 @@ export const requests = {
       },
     }),
 
+  // Each cash and bank account: the ledgers directly under the three groups above, with their balance (for the
+  // Cash & Bank page). Same kind of filter as the groups, so it works wherever that does.
+  cashBankLedgers: (opts) =>
+    collectionRequest('DashCashBankLedgers', {
+      ...opts,
+      type: 'Ledger',
+      fetch: ['Name', 'Parent', 'ClosingBalance'],
+      filters: ['DashIsCashBankLedger'],
+      formulae: {
+        DashIsCashBankLedger: CASH_BANK_GROUPS.map((g) => `$Parent = "${formulaText(g)}"`).join(' OR '),
+      },
+    }),
+
   vouchers: ({ from, to, ...opts }) =>
     collectionRequest('DashVouchers', {
       ...opts,

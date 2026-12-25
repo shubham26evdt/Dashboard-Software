@@ -11,6 +11,7 @@ import { mountAccessRoutes } from './auth/access-routes.js';
 import { collectionsFor, dashboardFor, purchasesFor, reportsFor, stockFor } from './services/restrict.js';
 import { stopAllClients } from './clients/instances.js';
 import { fetchInvoiceDetail, getSnapshot, getStatus, startSyncLoop, stopSyncLoop, syncEvents, syncNow } from './services/sync.js';
+import { buildCashBank } from './services/cashbank.js';
 import { buildCollections, buildDebitNotes, buildInvoices, buildLedgers, buildPayments, buildPurchases, buildReceipts, buildReports, buildStock } from './services/views.js';
 import {
   addEntry,
@@ -147,6 +148,7 @@ function fromSnapshot(build, trim = (data) => data) {
 app.get('/api/collections', fromSnapshot(buildCollections, collectionsFor));
 app.get('/api/invoices', fromSnapshot(buildInvoices));
 app.get('/api/ledgers', fromSnapshot(buildLedgers));
+app.get('/api/cash-bank', fromSnapshot(buildCashBank)); // each cash and bank account (needs "Cash & Bank Balance")
 app.get('/api/receipts', fromSnapshot(buildReceipts));
 app.get('/api/reports', fromSnapshot(buildReports, reportsFor));
 /** Stock items; `?from=YYYY-MM-DD&to=YYYY-MM-DD` limits the sales figures to that period. */

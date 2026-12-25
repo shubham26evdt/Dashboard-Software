@@ -145,9 +145,10 @@ function ledgerCollection(request, b) {
   // Party ledgers when the TDL filter asks for debtors/creditors, else every ledger (optionally one name or group).
   const parties = /GroupSundryDebtors|GroupSundryCreditors/i.test(request);
   const name = filterValue(request, 'Name');
-  const parent = filterValue(request, 'Parent');
+  // `$Parent = "A" OR $Parent = "B"` (the Cash & Bank page asks for the ledgers under three groups at once).
+  const parents = [...unesc(request).matchAll(/\$Parent\s*=\s*"([^"]*)"/gi)].map((m) => m[1].toLowerCase());
   const list = (parties ? partyLedgers(b) : allLedgers(b)).filter(
-    (l) => (name == null || l.name.toLowerCase() === name.toLowerCase()) && (parent == null || l.parent.toLowerCase() === parent.toLowerCase()),
+    (l) => (name == null || l.name.toLowerCase() === name.toLowerCase()) && (!parents.length || parents.includes(l.parent.toLowerCase())),
   );
   return collectionEnvelope(
     list.map(

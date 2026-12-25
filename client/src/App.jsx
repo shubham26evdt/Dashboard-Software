@@ -16,6 +16,7 @@ import { routeKeys } from '../../server/shared/permissions.js';
 import { useAuth } from './auth.jsx';
 import StockItems from './pages/StockItems.jsx';
 import BankingToTally from './pages/Banking.jsx';
+import CashBank from './pages/CashBank.jsx';
 import { CardEntries, EntryLedgers, EntryReceipts, PurchaseBillsInbox, SalesOrders } from './pages/Entries.jsx';
 import { DebitNotes, Payables, PaymentsMade, PurchaseBills } from './pages/Purchases.jsx';
 import { DeliveryNotifier } from './components/Ticks.jsx';
@@ -66,6 +67,7 @@ export default function App() {
   else if (path === 'purchases/payables') page = <Payables params={params} />;
   else if (path === 'purchases/payments') page = <PaymentsMade params={params} />;
   else if (path === 'purchases/debit-notes') page = <DebitNotes params={params} />;
+  else if (path === 'cash-bank') page = <CashBank />;
   else if (path === 'banking') page = <BankingToTally />;
   else if (path === 'stock') page = <StockItems params={params} />;
   else if (path === 'entries/invoice') page = <Invoices params={params} initialTab="created" />;
