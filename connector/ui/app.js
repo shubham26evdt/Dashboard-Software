@@ -1,5 +1,7 @@
 // The Tally Connector window. It only talks to the little server inside the connector (agent.js).
 
+import { linkScene, water } from './scene.js';
+
 const $ = (selector) => document.querySelector(selector);
 const token = $('meta[name="ui-token"]').content;
 
@@ -56,8 +58,8 @@ function toast(text, bad = false) {
 function when(iso) {
   if (!iso) return '-';
   const d = new Date(iso);
-  const day = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  return `${day} ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+  const day = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `${day}, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
 }
 const clock = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const size = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -89,9 +91,17 @@ function rowStatus(s, h, name, synced) {
 
 const pill = (st) => `<span class="pill ${st.kind}"${st.title ? ` title="${esc(st.title)}"` : ''}>${st.plain ? '' : st.kind === 'bad' ? icon('off') : st.kind === 'ok' ? icon('on') : st.kind === 'wait' ? icon('refresh') : ''} ${esc(st.label)}</span>`;
 
-const hero = (h) =>
-  `<h1 class="hero ${h.ok ? 'ok' : h.wait ? 'wait' : 'bad'}">Your <span class="tally">Tally</span> is ${h.ok ? 'Connected' : h.wait ? 'Connecting...' : 'not Connected'}</h1>
-   <p class="reason ${h.ok || h.wait ? '' : 'bad'}">${esc(h.reason)}</p>`;
+const linkWord = (h) => (h.ok ? 'connected' : h.wait ? 'connecting...' : 'not connected');
+
+/** The first thing to see: is it working, why not, and the button to press. Before the sign-in, the sign-in card is beside it. */
+function hero(s, h) {
+  const side = s.configured ? linkScene({ tallyUp: s.tally.reachable === true, dashboardUp: s.dashboard.status === 'connected', linked: h.ok }) : connectCard();
+  const buttons = `<div class="hero-do"><button class="btn" id="syncNow">${icon('refresh')} Manually Sync Now</button><button class="btn deep" id="openDashboard">Open Dashboard</button></div>`;
+  return `<section class="hero">${water}<div class="hero-in${s.configured ? '' : ' signin'}">
+      <div><h1>Your Tally is ${linkWord(h)}</h1><p>${esc(h.reason)}</p>${s.configured ? buttons : ''}</div>
+      ${side}
+    </div></section>`;
+}
 
 // ------------------------------------------------------------------- pages
 
@@ -99,7 +109,7 @@ const FILTERS = { all: 'All', ok: 'Connected', bad: 'Disconnected', wait: 'Waiti
 
 function companiesPage(s) {
   const h = health(s);
-  if (!s.configured) return hero(h) + connectCard();
+  if (!s.configured) return hero(s, h);
 
   const added = s.settings.companies;
   // Nothing added yet: show what TallyPrime has open, and the dashboard reads TallyPrime's active company.
@@ -117,8 +127,8 @@ function companiesPage(s) {
       let action;
       if (!added.length) action = `<button class="btn small" data-add="${esc(r.name)}">+ Add</button>`;
       else {
-        const label = r.path ? `<span class="act-label set" title="${esc(r.path)}">${esc(r.path.split(/[\\/]/).filter(Boolean).slice(-2).join('\\'))}</span>` : '<span class="act-label">Choose Path</span>';
-        action = `<div class="act"><div class="act-stack">${label}<button class="btn small" data-path="${esc(r.name)}">${r.path ? 'Change Path' : 'Choose Path'}</button></div>
+        const label = r.path ? `<span class="act-label set" title="${esc(r.path)}">${esc(r.path.split(/[\\/]/).filter(Boolean).slice(-2).join('\\'))}</span>` : '';
+        action = `<div class="act">${label}<button class="btn small" data-path="${esc(r.name)}">${r.path ? 'Change Path' : 'Choose Path'}</button>
           <button class="del" data-remove="${esc(r.name)}" title="Remove ${esc(r.name)}" aria-label="Remove ${esc(r.name)}">${icon('trash')}</button></div>`;
       }
       const tick = added.length ? `<input type="checkbox" class="box" data-tick="${esc(r.name)}" ${selected.has(r.name) ? 'checked' : ''} aria-label="Select ${esc(r.name)}" />` : '';
@@ -127,8 +137,8 @@ function companiesPage(s) {
         <div><div class="co-name">${esc(r.name)}</div>${r.gstin ? `<div class="co-sub">${esc(r.gstin)}</div>` : ''}</div>
         <div>${r.synced ? esc(when(s.server.lastSyncAt)) : '-'}</div>
         <div>${pill(r.status)}${r.status.kind === 'idle' && added.length ? `<div><button class="linkish" data-primary="${esc(r.name)}">Sync this one instead</button></div>` : ''}</div>
-        <div>${ledgers}</div>
-        <div>${action}</div>
+        <div class="num">${ledgers}</div>
+        <div class="act-col">${action}</div>
       </div>`;
     })
     .join('');
@@ -146,12 +156,12 @@ function companiesPage(s) {
   const allTicked = added.length > 0 && added.every((c) => selected.has(c.name));
   const menu = filterOpen ? `<div class="menu">${Object.entries(FILTERS).map(([id, label]) => `<button data-filter="${id}" class="${filter === id ? 'on' : ''}">${label}</button>`).join('')}</div>` : '';
 
-  return `${hero(h)}
+  return `${hero(s, h)}<div class="wrap">
     <div class="head-row">
       <h2>My Companies <button class="icon-btn" id="refresh" title="Look again" aria-label="Look again">${icon('refresh')}</button></h2>
       <div class="head-actions">
         ${selected.size ? `<button class="btn danger" id="removeSelected">Remove selected (${selected.size})</button>` : ''}
-        <button class="btn" id="addCompanies">Add Companies</button>
+        <button class="btn ghost" id="addCompanies">Add Companies</button>
       </div>
     </div>
     ${added.length ? '' : `<p class="sub-note">No company added yet, so the dashboard reads the company that is active in TallyPrime${s.server.company ? ` (${esc(s.server.company)})` : ''}. Add one to always sync that company.</p>`}
@@ -159,14 +169,13 @@ function companiesPage(s) {
       <div class="tr th">
         <div>${added.length ? `<input type="checkbox" class="box" id="tickAll" ${allTicked ? 'checked' : ''} aria-label="Select all" />` : ''}</div>
         <div>Company Name</div>
-        <div><span class="th-cell">${icon('refresh')} Last synced</span></div>
-        <div><span class="th-cell">Status <button class="th-filter${filter !== 'all' ? ' on' : ''}" id="filter" title="Show only..." aria-label="Filter by status">${icon('funnel')}</button>${menu}</span></div>
-        <div>Ledgers</div>
-        <div>Action</div>
+        <div>Last synced</div>
+        <div class="keep"><span class="th-cell">Status <button class="th-filter${filter !== 'all' ? ' on' : ''}" id="filter" title="Show only..." aria-label="Filter by status">${icon('funnel')}</button>${menu}</span></div>
+        <div class="num">Ledgers</div>
+        <div class="act-col">Action</div>
       </div>
       ${html || empty}
-    </div>
-    <div class="below"><button class="btn outline" id="syncNow">Manually Sync Now</button> <button class="btn outline" id="openDashboard">Open Dashboard</button></div>`;
+    </div></div>`;
 }
 
 let useKey = false; // the connect card: a connection key instead of the username and password
@@ -178,7 +187,7 @@ function connectCard() {
     : `<div class="field"><label for="username">Username</label><input id="username" type="text" placeholder="The one you use on the dashboard" autocomplete="username" spellcheck="false" /></div>
        <div class="field"><label for="password">Password</label><input id="password" type="password" placeholder="Your dashboard password" autocomplete="current-password" /></div>`;
   return `<div class="card connect">
-    <h3>Sign in to connect TallyPrime</h3>
+    <h2>Sign in to connect TallyPrime</h2>
     <p>${useKey ? 'Paste the connection key your administrator gave you.' : 'Use the same username and password as on the dashboard. This PC then syncs your own TallyPrime.'}</p>
     <div id="connectErr"></div>
     <div class="field"><label for="url">Dashboard address</label><input id="url" type="text" value="${esc(url)}" placeholder="https://dashboard.example.com" autocomplete="off" spellcheck="false" /></div>
@@ -193,7 +202,8 @@ const toggle = (id, label, on, help) =>
 function settingsPage(s) {
   const c = s.settings;
   const drives = s.drives.includes(c.backupDrive) ? s.drives : [c.backupDrive, ...s.drives];
-  return `<div class="card panel">
+  return `<div class="wrap"><h1>Settings</h1>
+    <div class="card panel">
       <div class="grid">
         <div class="field"><label for="host">IP:</label><input id="host" type="text" value="${esc(c.tallyHost)}" spellcheck="false" /></div>
         <div class="field"><label for="port">PORT:</label><input id="port" type="number" min="1" max="65535" value="${esc(c.tallyPort)}" /></div>
@@ -220,7 +230,7 @@ function settingsPage(s) {
         <div class="field wide"><label for="key">Connection key</label><input id="key" type="password" value="" placeholder="${s.hasKey ? 'saved: type a new key to change it' : 'XXXX-XXXX-XXXX-XXXX'}" autocomplete="off" /></div>
       </div>
     </div>
-    <div class="save-row"><button class="btn" id="save">Save</button></div>`;
+    <div class="save-row"><button class="btn" id="save">Save</button></div></div>`;
 }
 
 function backupPage(s) {
@@ -237,7 +247,7 @@ function backupPage(s) {
             : pill({ kind: 'idle', label: co.path ? 'No backup yet' : 'No path chosen', plain: true });
       return `<div class="tr row bk">
         <div><div class="co-name">${esc(co.name)}</div>${co.gstin ? `<div class="co-sub">${esc(co.gstin)}</div>` : ''}</div>
-        <div>${co.path ? esc(co.path) : '<button class="btn small" data-path="' + esc(co.name) + '">Choose Path</button>'}</div>
+        <div class="path">${co.path ? esc(co.path) : '<button class="btn small" data-path="' + esc(co.name) + '">Choose Path</button>'}</div>
         <div>${esc(when(co.lastBackupAt))}</div>
         <div>${status}</div>
         <div class="act"><button class="btn small" data-backup="${esc(co.name)}" ${!co.path || running ? 'disabled' : ''}>Back up now</button><button class="btn small ghost" data-open="${esc(co.name)}">Open</button></div>
@@ -247,25 +257,25 @@ function backupPage(s) {
   const files = c.companies
     .map((co) => (s.backups[co.name] ?? []).map((f) => `<li><div>${esc(f.name)}</div><span>${esc(size(f.bytes))} &middot; ${esc(when(f.at))}</span></li>`).join(''))
     .join('');
-  return `<h1 class="hero" style="color:var(--ink)">Tally Backup</h1>
-    <p class="reason">A zip of each company's TallyPrime data folder, kept on this PC. The newest 7 of each company are kept.</p>
+  return `<div class="wrap"><h1>Tally Backup</h1>
+    <p class="lead">A zip of each company's TallyPrime data folder, kept on this PC. The newest 7 of each company are kept.</p>
     ${c.backup ? '' : '<div class="off-note">The daily backup is off. Switch on <b>Tally Backup</b> in Settings to back up every day by itself, or press Back up now.</div>'}
     <div class="card panel"><div class="bk-top">
       <div class="where">Backups go to <b>${esc(s.backupRoot)}</b> (drive ${esc(c.backupDrive)}, change it in Settings &gt; Select Drive).</div>
       <div class="head-actions"><button class="btn ghost" data-open="">Open folder</button><button class="btn" id="backupAll" ${c.companies.some((co) => co.path) ? '' : 'disabled'}>Back up all now</button></div>
     </div></div>
     <div class="card table">
-      <div class="tr th bk"><div>Company Name</div><div>Data folder</div><div>Last backup</div><div>Status</div><div>Action</div></div>
+      <div class="tr th bk"><div>Company Name</div><div>Data folder</div><div>Last backup</div><div>Status</div><div class="act-col">Action</div></div>
       ${rows || '<div class="empty">Add a company on My Companies first, then choose its path.</div>'}
     </div>
-    <div class="card panel" style="margin-top:22px"><h3>Recent backups</h3><ul class="files">${files || '<li>None yet.</li>'}</ul></div>`;
+    <div class="card panel"><h3>Recent backups</h3><ul class="files">${files || '<li>None yet.</li>'}</ul></div></div>`;
 }
 
 function supportPage(s) {
   const h = health(s);
   const row = (good, text) => `<li><span class="dot ${good === null ? 'wait' : good ? 'ok' : 'bad'}">${good === null ? '' : good ? '&#10003;' : '!'}</span><div>${text}</div></li>`;
   const last = s.server.lastSyncAt ? `Last sync: ${esc(when(s.server.lastSyncAt))}` : 'Not synced yet';
-  return `<h1 class="hero" style="color:var(--ink)">Support</h1>
+  return `<div class="wrap"><h1>Support</h1>
     <div class="card panel">
       <h3>Is everything working?</h3>
       <ul class="checks">
@@ -278,7 +288,7 @@ function supportPage(s) {
     <div class="card panel">
       <h3>Recent activity</h3>
       <ul class="log">${s.activity.map((a) => `<li><time>${esc(clock(a.at))}</time><span class="${a.level === 'warn' ? 'warn' : ''}">${esc(a.text)}</span></li>`).join('') || '<li>Nothing yet.</li>'}</ul>
-    </div>`;
+    </div></div>`;
 }
 
 /** The four steps, each with what the connector sees right now. */
@@ -286,14 +296,14 @@ function checklist(s) {
   const open = s.tally.companies;
   const target = s.settings.companies[0]?.name;
   const seen = (ok, yes, no) => (ok === null ? '' : `<span class="status${ok ? '' : ' bad'}">${esc(ok ? yes : no)}</span>`);
-  return `<ol>
+  return `<ol class="steps">
     <li><b>Check if the companies are open in Tally.</b><span>Ensure that the required company is open in TallyPrime before proceeding.</span>
       <span>${seen(s.tally.reachable && !s.tally.settling ? open.length > 0 : null, `Open now: ${open.map((c) => c.name).join(', ')}`, 'No company is open in TallyPrime.')}</span></li>
     <li><b>Ensure the ODBC port is configured.</b><span>Go to TallyPrime &gt; F1 (Help) &gt; Settings &gt; Connectivity &gt; Client/Server Configuration. Set 'TallyPrime acts as' to 'Both', 'Enable ODBC' to Yes and Port to ${esc(s.settings.tallyPort)}. Then restart TallyPrime.</span>
       <span>${seen(s.tally.reachable, `TallyPrime answers at ${s.tallyUrl}.`, s.tally.error || `Nothing answers at ${s.tallyUrl}.`)}</span></li>
     <li><b>Close Tally on other systems in Multi-User mode.</b><span>If you use TallyPrime in multi-user mode, close it on all other systems and restart it on this PC, where the Tally Connector runs.</span></li>
     <li><b>Ensure the company name matches in the Tally Connector.</b><span>The company added on My Companies must be the one open in TallyPrime, with exactly the same name.</span>
-      <span>${seen(target && open.length ? open.some((c) => same(c.name, target)) : null, `${target} is open in TallyPrime.`, `${target} is not open in TallyPrime.`)}</span></li>
+      <span>${seen(s.tally.reachable && target && open.length ? open.some((c) => same(c.name, target)) : null, `${target} is open in TallyPrime.`, `${target} is not open in TallyPrime.`)}</span></li>
   </ol>`;
 }
 
@@ -356,16 +366,33 @@ function closeModal() {
 
 const PAGES = { companies: ['My Companies', 'building'], settings: ['Settings', 'settings'], support: ['Support', 'support'], backup: ['Tally Backup', 'backup'] };
 
+/** Only touches the page when something changed, so a button keeps the focus (this runs every 2 seconds). */
+function put(selector, html) {
+  const el = $(selector);
+  if (el.drawn !== html) el.innerHTML = el.drawn = html;
+}
+
 function drawChrome() {
-  $('#nav').innerHTML = Object.entries(PAGES)
-    .map(([id, [label, ic]]) => `<button class="nav-item${id === page ? ' active' : ''}" data-page="${id}">${icon(ic)}<span class="nav-text">${label}</span></button>`)
-    .join('');
-  $('#version').innerHTML = `${icon('info')}<span class="foot-text">v${esc(state.version)}</span>`;
-  $('#logout').innerHTML = `${icon('logout')}<span class="foot-text">Logout</span>`;
+  const h = health(state);
+  put('#nav', Object.entries(PAGES).map(([id, [label, ic]]) => `<button class="nav-item${id === page ? ' active' : ''}" data-page="${id}"${id === page ? ' aria-current="page"' : ''}>${icon(ic)}${label}</button>`).join(''));
+  put('#version', `v${esc(state.version)}`);
+  put('#logout', `${icon('logout')}<span>Logout</span>`);
   $('#logout').hidden = !state.hasKey;
-  $('#brandName').textContent = state.settings.accountName || state.settings.companies[0]?.name || state.server.company || 'Tally Connector';
-  $('#brandSub').textContent = state.settings.accountUser || (state.configured ? state.settings.dashboardUrl.replace(/^https?:\/\//, '') : 'Not connected');
-  $('#brandPc').textContent = state.pcName ? `PC: ${state.pcName}` : '';
+  $('#linkState').className = `link-state ${h.ok ? 'ok' : h.wait ? 'wait' : 'bad'}`;
+  $('#linkState').hidden = page === 'companies'; // that page says it in large letters
+  put('#linkState', `${icon(h.ok ? 'on' : h.wait ? 'refresh' : 'off')} Tally ${linkWord(h)}`);
+  const name = state.settings.accountName || state.settings.companies[0]?.name || state.server.company || '';
+  const pc = state.pcName ? `PC: ${state.pcName}` : '';
+  put('#brandName', esc(name || pc));
+  put('#brandSub', esc([state.settings.accountUser, name ? pc : ''].filter(Boolean).join(' on ')));
+}
+
+/** Draws the page again and gives the focus back to the button that had it. */
+function putMain(html) {
+  const was = $('#main').contains(document.activeElement) ? document.activeElement : null;
+  const attr = was && [...was.attributes].find((a) => a.name === 'id' || a.name.startsWith('data-'));
+  $('#main').innerHTML = html;
+  if (attr) $('#main').querySelector(`[${attr.name}="${CSS.escape(attr.value)}"]`)?.focus({ preventScroll: true });
 }
 
 function drawLive() {
@@ -382,7 +409,7 @@ function draw(force = false) {
   drawModal();
   if (page === 'settings') {
     if (force || lastDrawn !== 'settings') {
-      $('#main').innerHTML = settingsPage(state);
+      putMain(settingsPage(state));
       lastDrawn = 'settings';
     }
     drawLive();
@@ -391,7 +418,7 @@ function draw(force = false) {
   const typing = document.activeElement?.tagName === 'INPUT' && $('main').contains(document.activeElement) && document.activeElement.type !== 'checkbox';
   const body = JSON.stringify([page, state, filter, filterOpen, [...selected]]);
   if (!force && (typing || body === lastDrawn)) return;
-  $('#main').innerHTML = page === 'support' ? supportPage(state) : page === 'backup' ? backupPage(state) : companiesPage(state);
+  putMain(page === 'support' ? supportPage(state) : page === 'backup' ? backupPage(state) : companiesPage(state));
   lastDrawn = body;
 }
 
@@ -416,6 +443,7 @@ function go(next) {
   filterOpen = false;
   lastDrawn = '';
   draw(true);
+  scrollTo(0, 0);
 }
 
 // ----------------------------------------------------------------- actions
@@ -588,8 +616,6 @@ document.addEventListener('click', async (event) => {
         refresh(true);
       }
       return;
-    case 'collapse':
-      return $('#app').classList.toggle('collapsed');
   }
 });
 

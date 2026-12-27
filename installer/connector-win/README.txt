@@ -16,7 +16,7 @@ First time only
   The window asks for two things. Both are shown by the dashboard's owner:
     1. Dashboard address   (for example  http://192.168.1.10:4000 )
     2. Connection key      (for example  K7QM-X2PD-9TWA-HF4C )
-  Type them, press Connect, and the status turns green: "Your TallyPrime is Connected".
+  Type them, press Connect, and the window says "Your Tally is connected".
   (If you were given a ready-made setup, it is already connected.)
 
 It only works while

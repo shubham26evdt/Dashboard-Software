@@ -12,7 +12,7 @@ A business dashboard that works both ways with **TallyPrime**: it reads live dat
 
 - **mock-tally/** (port 9000) is a mock TallyPrime server. It uses Tally's real XML-over-HTTP protocol, so the same connector code also works against a real TallyPrime. Its demo books are deterministic. It also accepts imports (vouchers and masters), checks them like TallyPrime does and keeps them, so what the dashboard sends can be read back.
 - **server/** (port 4000) is the connector API. It polls Tally, computes the dashboard metrics and pushes changes to browsers with Server-Sent Events. The app's own data is stored in **PostgreSQL**.
-- **client/** (port 5173) is the React 18 + Vite dashboard. It uses plain CSS, lucide-react icons and the Manrope font.
+- **client/** (port 5173) is the React 18 + Vite dashboard. It uses plain CSS, lucide-react icons and the Archivo font.
 
 Requires **Node.js 18.17+**.
 
@@ -348,7 +348,7 @@ The dashboard asks for something (a sync, an invoice to save, a bank-statement l
 
 | Page | What it shows |
 | --- | --- |
-| My Companies | "Your Tally is Connected / not Connected" with the reason in words, and the companies you add with **Add Companies** (from those open in TallyPrime): GSTIN, last synced, status (with a filter), number of ledgers, **Choose Path** (the company's TallyPrime data folder, for backups) and remove. The first company in the list is the one the dashboard reads (one per connection key); with none added it reads TallyPrime's active company. **Manually Sync Now** opens the 4-step connectivity checklist when TallyPrime or the dashboard is not answering |
+| My Companies | "Your Tally is connected / not connected" with the reason in words and a picture of the link (the strap between TallyPrime and the dashboard is cut while they are not linked), and the companies you add with **Add Companies** (from those open in TallyPrime): GSTIN, last synced, status (with a filter), number of ledgers, **Choose Path** (the company's TallyPrime data folder, for backups) and remove. The first company in the list is the one the dashboard reads (one per connection key); with none added it reads TallyPrime's active company. **Manually Sync Now** opens the 4-step connectivity checklist when TallyPrime or the dashboard is not answering |
 | Settings | TallyPrime's IP and port, **Sync Interval (m)**, **Auto Sync** and **Reverse Sync** (lets the dashboard write into TallyPrime; off = read only). *Advance Settings:* **ZIP Sync** (answers are gzipped on the way to the dashboard; on by default), **Delay Time (ms)** (250 by default: one request at a time with that pause, so TallyPrime is never flooded; 0 = requests go to it together), **Tally Backup** (daily) and **Select Drive**. Then the dashboard address and key |
 | Support | A live checklist, the 4 connectivity steps with what the connector sees now, and recent activity |
 | Tally Backup | A zip of each company's data folder in `<drive>\TallyConnectorBackup\<company>\`, made with Windows' own `tar.exe`; the newest 7 are kept. **Back up now** any time; with Tally Backup on, once a day by itself. TallyPrime may lock the files of an open company: the backup then says to close that company and try again |
