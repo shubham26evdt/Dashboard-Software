@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Sidebar from './components/Sidebar.jsx';
+import MainNav from './components/Sidebar.jsx';
 import TopBar from './components/TopBar.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import CollectionCenter from './pages/CollectionCenter.jsx';
@@ -74,17 +74,19 @@ export default function App() {
   else if (path === 'entries/sales-order') page = <SalesOrders />;
   else if (path === 'entries/ledger') page = <EntryLedgers />;
   else if (path === 'entries/purchase-bills') page = <PurchaseBillsInbox />;
-  else if (path === 'entries/receipts') page = <EntryReceipts />;
+  else if (path === 'entries/receipts') page = <EntryReceipts params={params} />;
   else if (CARD_ENTRY_PATHS[path]) page = <CardEntries kind={CARD_ENTRY_PATHS[path]} />;
   else if (path === 'admin/clients') page = user?.canManageClients ? <Clients /> : <NoAccess />;
   else page = <Placeholder path={path} />;
 
   return (
     <div className="app">
-      <Sidebar route={path} status={status} onStatus={setStatus} open={menuOpen} />
-      {menuOpen && <button type="button" className="nav-backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
       <div className="content">
-        <TopBar status={status} onStatus={setStatus} onMenu={() => setMenuOpen(true)} />
+        <div className="band">
+          <TopBar status={status} onStatus={setStatus} onMenu={() => setMenuOpen(true)} />
+          {menuOpen && <button type="button" className="nav-backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
+          <MainNav route={path} open={menuOpen} />
+        </div>
         <main className="main" key={`${path}?${params.get('q') ?? ''}`}>
           {access.type === 'support' && <p className="support-note">Support access: you are looking at this business’s books. Nothing can be changed.</p>}
           <ResetNotice />

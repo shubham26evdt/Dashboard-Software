@@ -9,7 +9,7 @@
   align-items: center;
   gap: 8px;
   padding: 40px 6px;
-  color: #5c6584;
+  color: #536b71;
   font-size: 13px;
 }
 
@@ -26,7 +26,7 @@
   align-items: center;
   gap: 8px;
   height: 38px;
-  color: #1c2750;
+  color: #093037;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -35,19 +35,19 @@
 .sr-check input {
   width: 15px;
   height: 15px;
-  accent-color: #3f5af0;
+  accent-color: var(--brand-500);
 }
 
 .sr-stats {
   margin: 0;
   padding-bottom: 10px;
-  color: #5c6584;
+  color: #536b71;
   font-size: 12.5px;
   text-align: right;
 }
 
 .sr-stats b {
-  color: #1c2750;
+  color: #093037;
 }
 
 .sr-note {
@@ -89,10 +89,10 @@
 .sr-tabs button {
   height: 30px;
   padding: 0 12px;
-  border: 1px solid #d8deec;
+  border: 1px solid #d8e0e2;
   border-radius: 999px;
   background: #fff;
-  color: #4a5473;
+  color: #425a60;
   font: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -100,13 +100,13 @@
 }
 
 .sr-tabs button:hover {
-  background: #f3f5fb;
+  background: #f3f6f6;
 }
 
 .sr-tabs button.on {
-  border-color: #3f5af0;
-  background: #e7ecff;
-  color: #2f49dc;
+  border-color: var(--brand-500);
+  background: #e5eff1;
+  color: var(--brand-700);
 }
 
 .sr-tools {
@@ -121,10 +121,10 @@
   gap: 6px;
   height: 30px;
   padding: 0 12px;
-  border: 1px solid #c9d3ff;
+  border: 1px solid #bcdce3;
   border-radius: 8px;
-  background: #f1f4ff;
-  color: #2f49dc;
+  background: #f0f6f7;
+  color: var(--brand-700);
   font: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -132,13 +132,13 @@
 }
 
 .sr-tool:hover {
-  background: #e3e9ff;
+  background: #e1edef;
 }
 
 .sr-wrap {
   max-height: 46vh;
   overflow: auto;
-  border: 1px solid #e3e7f1;
+  border: 1px solid #e3e8e9;
   border-radius: 8px;
 }
 
@@ -171,7 +171,7 @@
   top: 0;
   z-index: 1;
   padding: 9px 10px;
-  background: #2d3b92;
+  background: #03505d;
   color: #fff;
   font-size: 11px;
   font-weight: 700;
@@ -182,7 +182,7 @@
 
 .sr-table td {
   padding: 8px 10px;
-  border-top: 1px solid #edf0f7;
+  border-top: 1px solid #edf1f2;
   vertical-align: top;
 }
 
@@ -203,7 +203,7 @@
   width: 15px;
   height: 15px;
   margin-top: 6px;
-  accent-color: #3f5af0;
+  accent-color: var(--brand-500);
 }
 
 .sr-table td.narr {
@@ -215,7 +215,7 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: #1c2130;
+  color: #1b2426;
   font-weight: 600;
   word-break: break-word;
 }
@@ -223,7 +223,7 @@
 .sr-table small {
   display: block;
   margin-top: 2px;
-  color: #6b7184;
+  color: #6a7476;
   font-size: 11px;
 }
 
@@ -240,22 +240,22 @@
   width: 100%;
   height: 32px;
   padding: 0 9px;
-  border: 1px solid #cfd6e4;
+  border: 1px solid #d0d8da;
   border-radius: 7px;
   background: #fff;
-  color: #1c2130;
+  color: #1b2426;
   font: inherit;
   font-size: 12.5px;
 }
 
 .sr-table td.led input:focus {
-  border-color: #3f5af0;
+  border-color: var(--brand-500);
   outline: none;
 }
 
 .sr-table td.led input:disabled {
-  background: #f6f7fb;
-  color: #98a0b5;
+  background: #f6f8f8;
+  color: #5a7177;
 }
 
 .sr-table tr.skipped td:not(.c) {
@@ -296,10 +296,10 @@
   align-items: center;
   gap: 5px;
   padding: 3px 9px;
-  border: 1px dashed #98a8f5;
+  border: 1px dashed #7db9c7;
   border-radius: 999px;
-  background: #f1f4ff;
-  color: #2f49dc;
+  background: #f0f6f7;
+  color: var(--brand-700);
   font: inherit;
   font-size: 11.5px;
   font-weight: 700;
@@ -308,11 +308,11 @@
 }
 
 .sr-suggest:hover {
-  background: #e3e9ff;
+  background: #e1edef;
 }
 
 .sr-suggest em {
-  color: #6b7184;
+  color: #6a7476;
   font-size: 10.5px;
   font-style: normal;
   font-weight: 600;
@@ -331,7 +331,7 @@
 
 .sr-empty {
   padding: 26px 10px !important;
-  color: #6b7184;
+  color: #6a7476;
   text-align: center;
 }
 
@@ -340,7 +340,7 @@
   align-items: center;
   justify-content: space-between;
   margin-top: 8px;
-  color: #5c6584;
+  color: #536b71;
   font-size: 12px;
 }
 
@@ -348,10 +348,10 @@
   height: 28px;
   margin-left: 6px;
   padding: 0 12px;
-  border: 1px solid #d8deec;
+  border: 1px solid #d8e0e2;
   border-radius: 7px;
   background: #fff;
-  color: #1c2750;
+  color: #093037;
   font: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -377,7 +377,7 @@
 .bk-file-sub {
   display: block;
   margin-top: 2px;
-  color: #6b7184;
+  color: #6a7476;
   font-size: 11.5px;
   font-weight: 500;
 }

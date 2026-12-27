@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Loader2, Mail, MessageCircleMore, Share2 } from 'lucide-react';
-import { formatMoney2, formatTallyDay, getCompanyProfile, getCustomerProfile, getStatus, sendReminder } from '../lib.js';
+import { formatMoney2, formatTallyDay, getCompanyProfile, getCustomerProfile, getInvoicePayments, getStatus, sendReminder } from '../lib.js';
 import { buildInvoicePdf } from '../entries/invoicePdf.js';
 import { ContactsModal, Modal, ModalHeader, pdfName, SendMessageModal } from './SendModals.jsx';
 import { WhatsAppIcon } from './ui.jsx';
@@ -10,7 +10,7 @@ import '../share.css';
 
 export default function ShareInvoiceModal({ entry, onClose, notify }) {
   const uid = useId();
-  const [pdf, setPdf] = useState(null); // { url, blob, name, company }
+  const [pdf, setPdf] = useState(null); // { url, blob, name, company, pay }
   const [error, setError] = useState('');
   const [sending, setSending] = useState(null); // 'WhatsApp' | 'SMS' | 'contacts'
   const [back, setBack] = useState(null);
@@ -19,13 +19,18 @@ export default function ShareInvoiceModal({ entry, onClose, notify }) {
     let alive = true;
     let url = '';
     (async () => {
-      const [{ jsPDF }, business, status] = await Promise.all([import('jspdf'), getCompanyProfile().catch(() => ({})), getStatus().catch(() => ({}))]);
+      const [{ jsPDF }, business, status, pay] = await Promise.all([
+        import('jspdf'),
+        getCompanyProfile().catch(() => ({})),
+        getStatus().catch(() => ({})),
+        getInvoicePayments(entry.number), // what has been paid against it so far: the copy shows the latest balance
+      ]);
       // The seller is the business details; until those are filled in, the company name in TallyPrime.
       const company = { ...business, name: business.name || status.company || '' };
-      const blob = buildInvoicePdf(jsPDF, entry, company).output('blob');
+      const blob = buildInvoicePdf(jsPDF, entry, company, pay).output('blob');
       if (!alive) return;
       url = URL.createObjectURL(blob);
-      setPdf({ url, blob, company: company.name, name: pdfName(entry.party, entry.number || entry.date) });
+      setPdf({ url, blob, company: company.name, pay, name: pdfName(entry.party, entry.number || entry.date) });
     })().catch((err) => alive && setError(err.message));
     return () => {
       alive = false;
@@ -51,6 +56,7 @@ export default function ShareInvoiceModal({ entry, onClose, notify }) {
       'Please find the invoice attached.',
       ...(entry.number ? [`Invoice number: ${entry.number}`] : []),
       `Amount: Rs. ${formatMoney2(entry.amount)}`,
+      ...(pdf?.pay?.paid > 0 ? [`Received so far: Rs. ${formatMoney2(pdf.pay.paid)}`, `Balance due: Rs. ${formatMoney2(Math.max(0, pdf.pay.balance))}`] : []),
       `Date: ${formatTallyDay(entry.date)}`,
       '',
       'Accounts Department',

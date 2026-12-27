@@ -153,7 +153,7 @@ function CashflowIntelligence({ data }) {
 
 // ------------------------------------------- 2. Receivables command center
 
-const AGE_COLORS = ['#14b8a6', '#f59e0b', '#4f5bd5', '#e53935'];
+const AGE_COLORS = ['#74c6d6', '#f0b64a', '#ee8a4c', '#dc4a2b'];
 
 function ReceivablesCenter({ data, months }) {
   const [range, setRange] = useState(12);
@@ -182,7 +182,7 @@ function ReceivablesCenter({ data, months }) {
           <div className="ix-card-head">
             <h3>Receivable Amount</h3>
             <div className="ix-tools">
-              <Legend items={[{ label: 'Outstanding Amount', color: SERIES.teal }]} />
+              <Legend items={[{ label: 'Outstanding Amount', color: SERIES.primary }]} />
               <RangeSelect value={range} onChange={setRange} options={MONTH_RANGES} label="Receivable amount period" />
             </div>
           </div>
@@ -196,7 +196,7 @@ function ReceivablesCenter({ data, months }) {
           </div>
           <LineChart
             data={months.slice(-range)}
-            series={[{ key: 'receivables', label: 'Outstanding', color: SERIES.teal }]}
+            series={[{ key: 'receivables', label: 'Outstanding', color: SERIES.primary }]}
             area
             height={300}
             yFormat={fullInr}
@@ -244,13 +244,13 @@ function ReceivablesCenter({ data, months }) {
           <div className="ix-card-head">
             <h3>Average Collection Days</h3>
             <div className="ix-tools">
-              <Legend items={[{ label: 'Collections', color: SERIES.teal }]} />
+              <Legend items={[{ label: 'Collections', color: SERIES.primary }]} />
               <RangeSelect value={daysRange} onChange={setDaysRange} options={MONTH_RANGES} label="Average collection days period" />
             </div>
           </div>
           <LineChart
             data={months.slice(-daysRange)}
-            series={[{ key: 'collectionDays', label: 'Collection days', color: SERIES.teal }]}
+            series={[{ key: 'collectionDays', label: 'Collection days', color: SERIES.primary }]}
             height={210}
             yFormat={(v) => String(Math.round(v))}
             valueFormat={(v) => `${Math.round(v)} days`}
@@ -272,8 +272,8 @@ function ReceivablesCenter({ data, months }) {
             <div className="ix-tools">
               <Legend
                 items={[
-                  { label: 'Sales', color: SERIES.indigo },
-                  { label: 'Collection', color: SERIES.teal },
+                  { label: 'Sales', color: SERIES.second },
+                  { label: 'Collection', color: SERIES.primary },
                 ]}
               />
               <RangeSelect value={trendRange} onChange={setTrendRange} options={MONTH_RANGES} label="Sales and collection period" />
@@ -282,8 +282,8 @@ function ReceivablesCenter({ data, months }) {
           <ColumnChart
             data={months.slice(-trendRange)}
             series={[
-              { key: 'sales', label: 'Sales', color: SERIES.indigo },
-              { key: 'collections', label: 'Collection', color: SERIES.teal },
+              { key: 'sales', label: 'Sales', color: SERIES.second },
+              { key: 'collections', label: 'Collection', color: SERIES.primary },
             ]}
             height={210}
             valueFormat={(v) => formatRupees(Math.round(v))}
@@ -343,7 +343,7 @@ function ReceivablesCenter({ data, months }) {
 
 // ---------------------------------------------- 3. Payables command center
 
-const TIMELINE_COLORS = { overdue: '#e53935', week: '#4f5bd5', month: '#f59e0b', later: '#14b8a6' };
+const TIMELINE_COLORS = { overdue: '#dc4a2b', week: '#ee8a4c', month: '#f0b64a', later: '#3a9bb0' };
 
 function PayablesCenter({ data, months }) {
   const [range, setRange] = useState(12);
@@ -377,8 +377,8 @@ function PayablesCenter({ data, months }) {
             <div className="ix-tools">
               <Legend
                 items={[
-                  { label: 'Purchase', color: SERIES.indigo },
-                  { label: 'Payment', color: SERIES.teal },
+                  { label: 'Purchase', color: SERIES.second },
+                  { label: 'Payment', color: SERIES.primary },
                 ]}
               />
               <RangeSelect value={range} onChange={setRange} options={MONTH_RANGES} label="Purchase and payment period" />
@@ -387,8 +387,8 @@ function PayablesCenter({ data, months }) {
           <ColumnChart
             data={months.slice(-range)}
             series={[
-              { key: 'purchases', label: 'Purchase', color: SERIES.indigo },
-              { key: 'payments', label: 'Payment', color: SERIES.teal },
+              { key: 'purchases', label: 'Purchase', color: SERIES.second },
+              { key: 'payments', label: 'Payment', color: SERIES.primary },
             ]}
             height={300}
             yFormat={fullInr}
@@ -487,15 +487,15 @@ function CashflowAnalytics({ data, months }) {
           </div>
           <Legend
             items={[
-              { label: 'Receivables (AR)', color: SERIES.teal, value: formatRupees(data.receivablesNow) },
-              { label: 'Payables (AP)', color: SERIES.indigo, value: formatRupees(data.payablesNow) },
+              { label: 'Receivables (AR)', color: SERIES.primary, value: formatRupees(data.receivablesNow) },
+              { label: 'Payables (AP)', color: SERIES.second, value: formatRupees(data.payablesNow) },
             ]}
           />
           <ColumnChart
             data={shown}
             series={[
-              { key: 'receivables', label: 'Receivables (AR)', color: SERIES.teal },
-              { key: 'payables', label: 'Payables (AP)', color: SERIES.indigo },
+              { key: 'receivables', label: 'Receivables (AR)', color: SERIES.primary },
+              { key: 'payables', label: 'Payables (AP)', color: SERIES.second },
             ]}
             height={250}
             valueFormat={(v) => formatRupees(Math.round(v))}

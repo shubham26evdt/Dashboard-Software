@@ -41,7 +41,14 @@ function address(p, name) {
     .join('<br>');
 }
 
-function page(entry, company) {
+/** The local date of an ISO time, dd/mm/yyyy. */
+function dayOf(iso) {
+  const d = iso ? new Date(iso) : new Date();
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+/** `pay`: what has been received against the invoice so far (see getInvoicePayments), or null. */
+function page(entry, company, pay) {
   const d = entry.details ?? {};
   const t = computeInvoice(d);
   const rows = [
@@ -102,7 +109,19 @@ function page(entry, company) {
     t.others.map((x) => total(html(x.ledger), x.amount)).join('') +
     (t.roundOff ? total('Round off', t.roundOff) : '') +
     total('Total', entry.amount, 'strong') +
-    total('Balance Due', entry.amount, 'due');
+    (pay?.paid > 0 ? total('Payments received', pay.paid) : '') +
+    total(pay?.paid > 0 && !(pay.balance > 0) ? 'Paid in full' : 'Balance Due', pay?.paid > 0 ? Math.max(0, pay.balance) : entry.amount, 'due');
+
+  // The instalments, one line each, under the items: the copy given to the customer shows the latest balance.
+  const payments =
+    pay?.paid > 0
+      ? `<div class="pays"><b>Payments received</b><table><thead><tr><th>Date</th><th>Against</th><th>Mode</th><th class="n">Amount</th></tr></thead><tbody>` +
+        pay.payments.map((p) => `<tr><td>${day(p.date)}</td><td>${html(p.kind)} ${html(p.number)}</td><td>${html(p.mode)}</td><td class="n">${money(p.amount)}</td></tr>`).join('') +
+        (pay.earlier > 0 ? `<tr><td></td><td>Received earlier</td><td></td><td class="n">${money(pay.earlier)}</td></tr>` : '') +
+        `<tr class="sum"><td colspan="3" class="n">Total received</td><td class="n">${money(pay.paid)}</td></tr>` +
+        `<tr class="sum"><td colspan="3" class="n">${pay.balance > 0 ? 'Balance due' : 'Paid in full'} as on ${dayOf(pay.asOf)}</td><td class="n">${money(Math.max(0, pay.balance))}</td></tr>` +
+        '</tbody></table></div>'
+      : '';
 
   const transport = [
     ['Order No.', order.number],
@@ -160,6 +179,12 @@ function page(entry, company) {
     .totals td { padding: 3px 8px; text-align: right; }
     .totals .strong td { font-weight: 700; }
     .totals .due td { font-weight: 700; font-size: 13px; }
+    .pays { padding: 6px 8px 8px; border-top: 1px solid #a9a9a9; }
+    .pays table { margin-top: 3px; }
+    .pays th, .pays td { padding: 3px 6px; border: 1px solid #a9a9a9; text-align: left; }
+    .pays th { background: #f2f2f4; }
+    .pays th.n, .pays td.n { text-align: right; }
+    .pays .sum td { font-weight: 700; }
   </style></head><body><div class="sheet">
     <div class="top">
       <div>${logo}</div>
@@ -195,6 +220,7 @@ function page(entry, company) {
       </div>
       <table class="totals">${totals}</table>
     </div>
+    ${payments}
   </div>
     <script>addEventListener('load', function () { setTimeout(function () { print(); }, 250); });</script>
   </body></html>`;
@@ -203,10 +229,10 @@ function page(entry, company) {
 /** Opens a window right away (inside the click, so it is not blocked). Fill it with showInvoice. */
 export const openInvoiceWindow = () => window.open('', '_blank');
 
-export function showInvoice(win, entry, company) {
+export function showInvoice(win, entry, company, pay = null) {
   if (!win) return false;
   win.document.open();
-  win.document.write(page(entry, company ?? {}));
+  win.document.write(page(entry, company ?? {}, pay));
   win.document.close();
   return true;
 }

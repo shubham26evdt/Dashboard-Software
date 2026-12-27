@@ -47,8 +47,18 @@ function terms(entry, d) {
   return days > 0 ? `${days} Day(s)` : 'Due on Receipt';
 }
 
-/** Returns a jsPDF document of one saved invoice; `company` is the seller. */
-export function buildInvoicePdf(jsPDF, entry, company = {}) {
+/** The local date of an ISO time, dd/mm/yyyy. */
+function dayOf(iso) {
+  const d = iso ? new Date(iso) : new Date();
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+/**
+ * Returns a jsPDF document of one saved invoice; `company` is the seller.
+ * `pay` (from getInvoicePayments) adds what has been received against the invoice so far, one line for each
+ * instalment, and the latest balance: every copy given to the customer is then right as of that moment.
+ */
+export function buildInvoicePdf(jsPDF, entry, company = {}, pay = null) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const d = entry.details ?? {};
   const t = computeInvoice(d);
@@ -253,6 +263,41 @@ export function buildInvoicePdf(jsPDF, entry, company = {}) {
   text('E.&O.E', PAGE.right - 40, y + 11, { style: 'italic', align: 'right' });
   [...words.map((s) => [s, 'bold']), ...remarks.map((s) => [s, 'normal'])].forEach(([s, style], i) => text(s, PAGE.left + 4, y + 21 + i * 10, { style }));
   y += wordsHeight;
+
+  // ---------------------------------------------------------------- payments received so far, and the balance
+  if (pay && pay.paid > 0) {
+    // The block has to fit on one page: past this many payments the oldest are folded into "Received earlier".
+    const MAX_LISTED = 38;
+    const listed = pay.payments.slice(-MAX_LISTED);
+    const folded = pay.payments.slice(0, pay.payments.length - listed.length).reduce((n, p) => n + p.amount, 0);
+    const earlier = Math.round((pay.earlier + folded) * 100) / 100;
+    const lines = [
+      ...listed.map((p) => [day(p.date), `${p.kind} ${p.number}`, p.mode, money(p.amount)]),
+      ...(earlier > 0 ? [['', 'Received earlier', '', money(earlier)]] : []),
+    ];
+    const ROW = 14;
+    const head = 33;
+    const height = head + lines.length * ROW + 2 * 16 + 4;
+    room(height);
+    box(PAGE.left, y, PAGE.right - PAGE.left, height);
+    text('Payments received', PAGE.left + 4, y + 12, { style: 'bold' });
+    const at = [PAGE.left + 4, PAGE.left + 90, PAGE.left + 290];
+    ['Date', 'Against', 'Mode'].forEach((label, i) => text(label, at[i], y + 26, { size: 8, style: 'bold' }));
+    text('Amount', PAGE.right - 4, y + 26, { size: 8, style: 'bold', align: 'right' });
+    doc.line(PAGE.left, y + 30, PAGE.right, y + 30);
+    lines.forEach((cells, i) => {
+      const base = y + head + 8 + i * ROW;
+      cells.slice(0, 3).forEach((value, c) => text(clean(value), at[c], base));
+      text(cells[3], PAGE.right - 4, base, { align: 'right' });
+    });
+    const sumAt = y + head + lines.length * ROW + 2;
+    doc.line(PAGE.left, sumAt, PAGE.right, sumAt);
+    text('Total received', PAGE.right - 100, sumAt + 12, { style: 'bold', align: 'right' });
+    text(money(pay.paid), PAGE.right - 4, sumAt + 12, { style: 'bold', align: 'right' });
+    text(`${pay.balance > 0 ? 'Balance due' : 'Paid in full'} as on ${dayOf(pay.asOf)}`, PAGE.right - 100, sumAt + 28, { size: 9.5, style: 'bold', align: 'right' });
+    text(`Rs. ${money(Math.max(0, pay.balance))}`, PAGE.right - 4, sumAt + 28, { size: 9.5, style: 'bold', align: 'right' });
+    y += height;
+  }
 
   const fineWidth = SIGN - PAGE.left - 8;
   const fine = wrap(

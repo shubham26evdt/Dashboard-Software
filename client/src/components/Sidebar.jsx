@@ -1,30 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, RefreshCw, Search, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Search, Users } from 'lucide-react';
 import { MENU } from '../menu.js';
-import { navigate, timeAgo, triggerSync, useNow } from '../lib.js';
+import { navigate } from '../lib.js';
 import { useAuth } from '../auth.jsx';
 import { routeKeys } from '../../../server/shared/permissions.js';
 
-// The narrow icon-only rail; on a phone the menu is a full drawer instead.
-const isCollapsed = () => window.matchMedia('(min-width: 641px) and (max-width: 1000px)').matches;
 const CLIENTS_ITEM = { id: 'admin/clients', label: 'Clients', icon: Users };
+// Below this width the menu is a drawer, opened from the top bar.
+const isDrawer = () => window.matchMedia('(max-width: 1100px)').matches;
 
-export default function Sidebar({ route, status, onStatus, open: drawerOpen }) {
-  const [query, setQuery] = useState('');
-  const [open, setOpen] = useState(() => {
-    const parent = MENU.find((m) => m.children?.some((c) => c.id === route));
-    return parent ? { [parent.id]: true } : {};
-  });
-
-  // Going to a page from a link, or from another page, opens the group it belongs to.
-  useEffect(() => {
-    const parent = MENU.find((m) => m.children?.some((c) => c.id === route));
-    if (parent) setOpen((o) => (o[parent.id] ? o : { ...o, [parent.id]: true }));
-  }, [route]);
-
+/** Only what this person may open; a group with nothing left in it goes too. */
+function useMenu() {
   const { user, can, access } = useAuth();
-  // Only what this person may open; a group with nothing left in it goes too.
-  const menu = useMemo(() => {
+  return useMemo(() => {
     const open = (id) => routeKeys(id)?.some(can) ?? true;
     const allowed = MENU.map((item) => (item.children ? { ...item, children: item.children.filter((c) => open(c.id)) } : item)).filter(
       (item) => (item.children ? item.children.length > 0 : open(item.id)),
@@ -32,134 +20,185 @@ export default function Sidebar({ route, status, onStatus, open: drawerOpen }) {
     const list = access.type === 'provider' ? allowed.filter((item) => item.id === 'dashboard').map((item) => ({ ...item, label: 'Overview' })) : allowed;
     return user?.canManageClients ? [...list, CLIENTS_ITEM] : list;
   }, [user?.canManageClients, access]); // eslint-disable-line react-hooks/exhaustive-deps
-  const q = query.trim().toLowerCase();
-  const items = useMemo(() => {
-    if (!q) return menu;
-    return menu.map((item) => {
-      if (item.label.toLowerCase().includes(q)) return item;
-      const children = item.children?.filter((c) => c.label.toLowerCase().includes(q));
-      return children?.length ? { ...item, children, forceOpen: true } : null;
-    }).filter(Boolean);
-  }, [q, menu]);
+}
 
-  function go(item) {
-    if (item.children) {
-      if (isCollapsed()) return navigate(item.children[0].id);
-      setOpen((o) => ({ ...o, [item.id]: !o[item.id] }));
-      return;
-    }
-    navigate(item.id);
-  }
+/** The menu: a row of tabs with drop-down panels; on a tablet or phone a drawer. */
+export default function MainNav({ route, open: drawerOpen }) {
+  const menu = useMenu();
+  const parentOf = (r) => menu.find((m) => m.children?.some((c) => c.id === r))?.id ?? null;
+  const [open, setOpen] = useState(null);
+  const ref = useRef(null);
 
-  function onSearchKey(e) {
-    if (e.key === 'Escape') setQuery('');
-    if (e.key !== 'Enter' || !items.length) return;
-    const first = items[0];
-    // Parents jump to their first (matching) sub-item.
-    navigate(first.children ? first.children[0].id : first.id);
-    setQuery('');
+  // Going somewhere closes a drop-down; the drawer shows the group the page belongs to.
+  useEffect(() => setOpen(isDrawer() ? parentOf(route) : null), [route, drawerOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!open || isDrawer()) return undefined;
+    const away = (e) => !ref.current?.contains(e.target) && setOpen(null);
+    const key = (e) => {
+      if (e.key !== 'Escape') return;
+      ref.current?.querySelector('[aria-expanded="true"]')?.focus();
+      setOpen(null);
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+
+  function go(id) {
+    setOpen(null);
+    navigate(id);
   }
 
   return (
-    <aside className={`sidebar${drawerOpen ? ' open' : ''}`}>
-      <label className="side-search" title="Search or jump to…">
-        <Search size={15} />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={onSearchKey}
-          placeholder="Search or jump to…"
-          aria-label="Search or jump to"
-        />
-      </label>
-
-      <nav className="side-nav">
-        {items.map((item) => {
-          const Icon = item.icon;
-          const expanded = item.forceOpen || open[item.id];
-          const active =
-            route === item.id ||
-            (!item.children && route.startsWith(`${item.id}/`)) ||
-            (item.children?.some((c) => c.id === route) && !expanded);
-          return (
-            <div key={item.id} className="nav-group">
-              <button
-                type="button"
-                className={`nav-item${active ? ' active' : ''}`}
-                onClick={() => go(item)}
-                aria-expanded={item.children ? Boolean(expanded) : undefined}
-                title={item.label}
-              >
-                <span className={`nav-icon${item.accent ? ` accent-${item.accent}` : ''}`}>
-                  <Icon size={16} strokeWidth={2.1} />
-                </span>
-                <span className="nav-label">{item.label}</span>
-                {item.children && <ChevronRight size={14} className={`nav-chev${expanded ? ' open' : ''}`} />}
-              </button>
-              {item.children && expanded && (
-                <div className="nav-children">
-                  {item.children.map((child) => {
-                    const ChildIcon = child.icon;
-                    return (
-                      <button
-                        type="button"
-                        key={child.id}
-                        className={`nav-child${route === child.id ? ' active' : ''}`}
-                        onClick={() => navigate(child.id)}
-                      >
-                        {ChildIcon && <ChildIcon size={15} strokeWidth={2} className="nav-child-icon" />}
-                        {child.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-        {!items.length && <p className="nav-empty">No menu items match “{query}”.</p>}
-      </nav>
-
-      <TallyStatusCard status={status} onStatus={onStatus} />
-    </aside>
+    <nav className={`mainnav${drawerOpen ? ' open' : ''}`} ref={ref} aria-label="Main">
+      {menu.map((item) => {
+        const Icon = item.icon;
+        const expanded = open === item.id;
+        const active = route === item.id || route.startsWith(`${item.id}/`);
+        return (
+          <div key={item.id} className="mn-group">
+            <button
+              type="button"
+              className={`mn-item${active ? ' active' : ''}`}
+              onClick={() => (item.children ? setOpen(expanded ? null : item.id) : go(item.id))}
+              aria-expanded={item.children ? expanded : undefined}
+              aria-current={active && !item.children ? 'page' : undefined}
+            >
+              <Icon size={17} strokeWidth={2} aria-hidden="true" />
+              {item.label}
+              {item.children && <ChevronDown size={14} className="mn-chev" aria-hidden="true" />}
+            </button>
+            {item.children && expanded && (
+              <div className={`mn-panel${item.children.length > 6 ? ' cols' : ''}`}>
+                {item.children.map((child) => {
+                  const ChildIcon = child.icon ?? Icon;
+                  return (
+                    <button
+                      type="button"
+                      key={child.id}
+                      className={route === child.id ? 'active' : ''}
+                      aria-current={route === child.id ? 'page' : undefined}
+                      onClick={() => go(child.id)}
+                    >
+                      <span className="mn-ico">
+                        <ChildIcon size={16} aria-hidden="true" />
+                      </span>
+                      {child.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </nav>
   );
 }
 
-function TallyStatusCard({ status, onStatus }) {
-  const now = useNow(1000);
-  const { can } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const connected = Boolean(status?.connected);
+/** "Search": every page by name, from anywhere with Ctrl K. */
+export function CommandSearch() {
+  const menu = useMenu();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [at, setAt] = useState(0);
+  const opener = useRef(null);
 
-  async function refresh() {
-    setBusy(true);
-    try {
-      const result = await triggerSync();
-      onStatus?.(result.status);
-    } catch (err) {
-      if (err.data?.status) onStatus?.(err.data.status);
-    } finally {
-      setBusy(false);
-    }
+  useEffect(() => {
+    const key = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, []);
+
+  const pages = useMemo(
+    () => menu.flatMap((m) => (m.children ? m.children.map((c) => ({ ...c, icon: c.icon ?? m.icon, group: m.label })) : [{ ...m, group: '' }])),
+    [menu],
+  );
+  const q = query.trim().toLowerCase();
+  const found = pages.filter((p) => !q || `${p.group} ${p.label}`.toLowerCase().includes(q));
+
+  function close() {
+    setOpen(false);
+    setQuery('');
+    setAt(0);
+    opener.current?.focus();
   }
 
-  let meta = 'Connecting…';
-  if (connected) meta = `Synced ${timeAgo(status.lastSyncAt, now)}`;
-  else if (status?.lastError) meta = status.lastSyncAt ? `Offline · last sync ${timeAgo(status.lastSyncAt, now)}` : 'Offline · retrying';
+  function onKey(e) {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (found.length) setAt((i) => (i + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length);
+    } else if (e.key === 'Enter' && found[at]) {
+      navigate(found[at].id);
+      close();
+    } else if (e.key === 'Tab') e.preventDefault(); // the arrow keys move in the list; focus stays in the field
+  }
 
   return (
-    <div className="status-card" title={status?.lastError || status?.tallyUrl || ''}>
-      <span className={`status-dot ${connected ? 'on' : 'off'}`} aria-hidden="true" />
-      <div className="status-text">
-        <strong>TallyPrime</strong>
-        <span className="status-company">{status?.company || (connected ? '—' : 'Not connected')}</span>
-        <span className="status-meta">{meta}</span>
-      </div>
-      {can('sync.manual') && (
-        <button type="button" className="status-refresh" onClick={refresh} disabled={busy} aria-label="Sync with TallyPrime now">
-          <RefreshCw size={13} className={busy || status?.syncing ? 'spin' : ''} />
-        </button>
+    <>
+      <button type="button" className="tb-search" ref={opener} onClick={() => setOpen(true)} aria-label="Search pages">
+        <Search size={16} />
+        <span className="tb-txt">Search</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      {open && (
+        <div className="cmd-overlay" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+          <div className="cmd" role="dialog" aria-modal="true" aria-label="Search pages">
+            <label>
+              <Search size={18} />
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setAt(0);
+                }}
+                onKeyDown={onKey}
+                placeholder="Go to a page"
+                aria-label="Go to a page"
+                role="combobox"
+                aria-expanded="true"
+                aria-controls="cmd-list"
+                aria-activedescendant={found[at] ? `cmd-${at}` : undefined}
+              />
+            </label>
+            <ul id="cmd-list" role="listbox">
+              {found.map((p, i) => {
+                const Icon = p.icon;
+                return (
+                  <li
+                    key={p.id}
+                    id={`cmd-${i}`}
+                    role="option"
+                    aria-selected={i === at}
+                    ref={(el) => i === at && el?.scrollIntoView({ block: 'nearest' })}
+                    onPointerMove={() => i !== at && setAt(i)}
+                    onClick={() => {
+                      navigate(p.id);
+                      close();
+                    }}
+                  >
+                    <Icon size={17} aria-hidden="true" />
+                    {p.label}
+                    <small>{p.group}</small>
+                  </li>
+                );
+              })}
+              {!found.length && <li className="none">No page is called “{query}”.</li>}
+            </ul>
+          </div>
+        </div>
       )}
-    </div>
+    </>
   );
 }

@@ -36,8 +36,8 @@ Open http://localhost:5173 and sign in (see [Sign-in and clients](#sign-in-and-c
 
 ### Screens
 
-- **Dashboard:** net working position, KPIs, highlights, alerts and today's priorities, followed by:
-  - **Cashflow intelligence:** receivables, payables, inventory (closing stock value from TallyPrime; flagged for review if any item is in negative stock), cash & bank and net position. The Cash & bank card (and the Cash & Bank figure in the net working position) opens the **Cash & Bank** page.
+- **Dashboard:** it opens with the money position: what is owed to you, what you owe and what is in cash and bank, as three isometric stacks of note bundles. Every bundle is the same amount (shown under the picture), so the heights compare, and the colour says how late the money is. Each stack opens its page. Below are today's to-do list and what needs attention, followed by:
+  - **Cashflow intelligence** (receivables, payables, inventory, cash & bank, net position) is shown only to someone who does not get the money position at the top, because those figures are already in it.
   - **Receivables command center:** total receivable, average collection days, oldest overdue; a 12-month outstanding chart, the ageing summary (15- or 30-day buckets), average collection days by month, sales vs collections by month, top customers by sales this month, and a written collection insight with a link to the follow-ups.
   - **Payables command center:** total payable, cash required this week, vendor concentration (top 5 suppliers' share), purchases vs payments by month, and the due timeline (overdue, this week, this month, later).
   - **Cashflow analytics:** receivables vs payables at each month end, net position, largest month-over-month change, year-over-year comparison and a written insight.
@@ -55,6 +55,8 @@ Open http://localhost:5173 and sign in (see [Sign-in and clients](#sign-in-and-c
   - **WhatsApp** opens *Send on WhatsApp*: choose one saved number, edit the prefilled message (it includes a link to the viewer), and send. The PDF chip opens the invoice.
   - **Mail** opens the customer's *Contacts and reminder settings*: add, edit, delete or set the primary email, phone and WhatsApp numbers, and set auto-reminder interval, payment term and account manager.
   - **SMS** opens *Send on SMS*: tick one or more saved numbers. The counter shows characters and SMS parts.
+  - **Paid in instalments:** a customer can pay one invoice in as many parts as they like (for example ₹1,00,000 paid in three goes). Nothing is stored separately: each part is a receipt in TallyPrime that settles the invoice (an *Agst Ref* allocation), and the dashboard reads them back, so payments entered directly in TallyPrime show up too. The balance cell shows what is still due with a note such as "paid 80,000 in 3 payments" (and "X waiting for TallyPrime" for a receipt saved here that TallyPrime has not accepted yet). The invoice viewer lists every payment (date, receipt number, mode, amount) with the total received and **Balance due as on <date>**, or **Paid in full**, and prints that way. **Record payment** in the viewer opens the receipt form with the customer and invoice filled in and the amount set to what is left; type a smaller amount for a part payment. That receipt is saved as a regular entry so it changes the balance (a receipt saved with *Send as Regular Entry* off is an optional voucher in TallyPrime and does not count). Paid and Balance due are also columns in the Excel and PDF exports. A payment dated before the 12-month window is not itemised: it appears as one **Received earlier** line.
+  - Every copy of an invoice that goes to the customer carries the same history: the printed viewer, and, for invoices made in the dashboard (Create Entries → Invoice), the print window, the PDF behind **Share** and the WhatsApp text ("Received so far" and "Balance due"). The Created Invoice list has a **Balance due** column with the same note. The PDF lists up to 38 payments and folds older ones into *Received earlier*.
 
   Messages go only to saved contacts. Use the *contact settings* link to add one, then return to the message.
 - **Sales → Ledgers:** one row per customer with email, work phone, receivables and account manager, sorted by what they owe. Search by company name, or use **Export → Excel** to download the companies in the current list as an .xlsx file. **WhatsApp Ledger** opens the send dialog to share a ledger statement on WhatsApp with a saved contact (recorded in the communication log; with no saved WhatsApp number it points to the contact settings). **Set Autoreminder** opens the customer's contact and reminder settings. Clicking a company name shows its invoices.
@@ -69,10 +71,10 @@ Open http://localhost:5173 and sign in (see [Sign-in and clients](#sign-in-and-c
 - **Cash & Bank:** every cash and bank account with its balance, grouped under Bank Accounts, Cash-in-Hand and Bank OD A/c, with the total at the top (the same figure as the dashboard card) and an Excel export. A minus sign means an overdraft. Money held in a sub-group of those three shows as one "Other (in a sub-group)" line, so the page always adds up to the card. If a TallyPrime will not list the individual accounts, only the group totals are shown. It needs the *Cash & Bank Balance* permission (`GET /api/cash-bank` answers 403 without it), and the menu entry is hidden for users without it.
 - **Banking To Tally:** an inbox for bank statements, in the same style as the Purchase Bills inbox. *Upload Excel* (and the *Upload Statement* button) take .xls, .xlsx or .csv files by drag and drop or browse; each is read into its transactions. A statement is **To review**; *Review* opens every transaction with a suggested ledger, and *Approve & post* sends the lines to TallyPrime as Receipt, Payment and Contra vouchers (see [Writing to TallyPrime](#writing-to-tallyprime)). A statement is **Posted** when all its lines are, **Approved** while TallyPrime could not be reached, and **Error** while it refused some. The *WhatsApp forward* card is shown as not connected (it needs a WhatsApp Business number) and *Email inbox* says Coming Soon. The demo has six sample statements with ten transactions each.
 - **Create Entries** (14 pages: Invoice, Sales Order, Ledger, Purchase Bills, Purchase Order, Debit Note, Credit Note, Delivery Note, Receipt Note, Stock Item, Contra Entry, Stock Journal, Receipts, Journals). Each lists the entries made *in the dashboard* and has a "Create ..." button that opens a form for that kind (customer or vendor suggested from TallyPrime, open invoices to tick on a receipt, stock groups, and so on). Click a row to edit it; the dialog also deletes. Entries are saved in the dashboard's own database (table `entries`) **and sent to TallyPrime when they are saved**, so they change the books: see [Writing to TallyPrime](#writing-to-tallyprime). Details worth knowing:
-  - *Invoice* is the "Created Invoice" tab, which also appears on Sales → Invoices; *Share* opens WhatsApp with the details typed in (you pick the chat) or copies them; *Create E-Invoice* needs a GST portal login and only says so.
+  - *Invoice* is the "Created Invoice" tab, which also appears on Sales → Invoices; *Share* opens WhatsApp with the details typed in (you pick the chat) or copies them; *Create E-Invoice* needs a GST portal login and only says so. The list shows the balance still due and the instalments paid (see *Paid in instalments* above).
   - *Purchase Bills* is an inbox: new bills are **To review**, *Approve* sends the bill to TallyPrime as a Purchase voucher: it moves to **Posted**, or to **Error** with TallyPrime's reason (or stays **Approved** if TallyPrime cannot be reached, and is sent later). The *Upload PDF / image* card takes files by drag and drop or browse, but only keeps each file's name as a note on a new bill (nothing is read or stored). The *WhatsApp forward* card is shown as not connected: it needs a WhatsApp Business number.
   - In demo mode (`DEMO_DATA` not `off`) a few sample entries are added once so the pages are not empty; they can be edited or deleted and stay deleted. With `DEMO_DATA=off` the pages start empty.
-- **Sidebar sections that are not built yet:** PDCs (Received, Issued). They are in the menu and open a page that says "Not built yet" and what the section will do.
+- **Menu sections that are not built yet:** PDCs (Received, Issued). They are in the menu and open a page that says "Not built yet" and what the section will do.
 - There are no Campaign, Sell or Communication sections. Messages sent are still recorded (see `GET /api/reminders`) and each customer's history is in the Collection Center (**History**).
 
 Sending a reminder, invoice or receipt only records it in the communication log (shown per customer under **History** in the Collection Center). Delivery through WhatsApp, email or SMS providers is listed under production next steps.
@@ -87,7 +89,7 @@ This records a customer payment in the mock books. It settles the oldest bills f
 curl -X POST http://localhost:9000/__mock/receipt -H "Content-Type: application/json" -d "{\"amount\": 2500000, \"mode\": \"Cheque\"}"
 ```
 
-Within one sync interval (one minute), or straight away if you click the refresh button on the TallyPrime card in the sidebar, the dashboard shows these changes without a page reload:
+Within one sync interval (one minute), or straight away if you click the **Synced** button in the top bar, the dashboard shows these changes without a page reload:
 
 - Receivables drop to ₹8.40 Cr.
 - Cash & bank rises to ₹2.37 Cr.
@@ -284,7 +286,7 @@ The dashboard asks for a sign-in. There is one **administrator**, the **users** 
 
 **Administrator.** The first start creates the username `admin` with a random password and writes both to `<data folder>/admin-login.txt`. You choose your own password at the first sign-in, and the file is deleted. If the password is forgotten, set `ADMIN_PASSWORD` in `.env` and restart.
 
-**Clients** (sidebar → *Clients*):
+**Clients** (menu → *Clients*):
 
 1. **Add client:** business name, username and a password. Their sign-in is **off** until you switch it on, so accounts can be prepared now and handed out later. They choose their own password at the first sign-in.
 2. **Connector setup:** shows the dashboard address (and, only as a fallback, the client's **own connection key**). On their PC, Tally Connector signs in with **the same username and password as the dashboard** (once they have chosen their own password there), so every client uses the same Setup file and the same address, and only the sign-in differs. A client's own key still works for connectors that were set up with it.
@@ -501,7 +503,7 @@ Tally signs debit balances as negative. The parser accepts dates as `1-Apr-25`, 
 | `GET /api/dashboard` | All dashboard data: `netWorking`, `kpis`, `highlights`, `alerts`, `priorities`. Returns 503 with the status until the first sync |
 | `GET /api/receivables` | Open customer bills, most overdue first |
 | `GET /api/collections` | Customer-wise collections view, summary strip, filter options and settings |
-| `GET /api/invoices` | Sales invoices with balance due and status |
+| `GET /api/invoices` | Sales invoices with balance due and status. Each also has `paid` (amount minus balance), `payments[]` (`{ date, number, kind: Receipt or Credit note, mode, amount }`, oldest first, from the receipt and credit-note vouchers that settle it), `earlier` (paid before the 12-month window, so not itemised) and `waiting` (receipts saved here that TallyPrime has not taken yet) |
 | `GET /api/ledgers` | Customers with email, phone, receivables and account manager |
 | `GET /api/cash-bank` | Cash & bank by group and account (`total`, `groups[]: { name, balance, accounts[]: { name, balance }, other }`, `detail`: false when Tally would not list the accounts). Needs the *Cash & Bank Balance* permission |
 | `GET /api/receipts` | Payments received with invoices settled and payment mode |
@@ -523,7 +525,7 @@ Tally signs debit balances as negative. The parser accepts dates as `1-Apr-25`, 
 | `POST /api/customers/update` | Change a customer's CRM stage or account manager: `{ party, stage?, manager? }` |
 | `GET /api/customers/history?party=` | Everything sent to or logged for a customer, newest first, plus the account manager: `{ party, manager, entries }` |
 | `POST /api/followups` | Add a task `{ party, dueDate, note, ptpAmount? }`. The date cannot be in the past and the details are required. Returns 201 |
-| `GET /api/invoices/detail?number=` | One invoice for the viewer: `{ invoice, company, detail }`, where detail holds the buyer, items and taxes from Tally. 404 if the number is unknown |
+| `GET /api/invoices/detail?number=` | One invoice for the viewer: `{ invoice, company, detail, asOf }`, where detail holds the buyer, items and taxes from Tally and `asOf` is when the balance was read. 404 if the number is unknown |
 | `GET /api/customers/profile?party=` | Saved contacts, reminder schedule, payment term and account manager for a customer, plus the allowed values |
 | `PUT /api/customers/profile` | Save any of `{ party, contacts: [{ email, phone, whatsapp, primary }], autoReminder, reminderType, reminderEvery, reminderDays, paymentTermDays, manager }`. Phone numbers are 10 digits; exactly one contact is primary. `reminderType` is `frequency` (every `reminderEvery` days) or `datewise` (on each of `reminderDays`, 1-365, days after the invoice date). Datewise needs at least one day. 400 otherwise. Contacts and `paymentTermDays` are also written to the customer's ledger in TallyPrime; the answer carries `tally`: `{ state: "sent" \| "unchanged" \| "none" \| "pending" \| "error" \| "off", error }` |
 | `GET /api/customers/missing-contacts` | Customers with no saved email or no phone/WhatsApp number: `{ count, customers: [{ party, missing }] }` |
@@ -567,7 +569,7 @@ installer/    build.mjs (`npm run installer`), SetupStub.cs (the Setup.exe, shar
 connector/    The Tally Connector for the Tally PC, with no libraries of its own: agent.js (the window's server), lib/link.js (the link to the dashboard and to TallyPrime), lib/tally.js, lib/config.js, ui/ (the window), setup.js (the installer's last step)
 client/src/   App.jsx, auth.jsx (sign-in), lib.js (API, formatting, live data, router, CSV export), exportFiles.js (Excel .xlsx and print-to-PDF exports)
               styles.css, collections.css, sales.css, modals.css, topbar.css, ticks.css, advanced.css, datepicker.css, stock.css, bank.css
-  components/ Sidebar, PromoCarousel, ui.jsx (WhatsApp/SMS icons, sortable headers,
+  components/ Sidebar (the main menu across the top and the Ctrl K page search), MoneyScene (the 3D stacks), PromoCarousel, ui.jsx (WhatsApp/SMS icons, sortable headers,
               pagination, date range, popover), TopBar.jsx, SendModals.jsx + CollectionModals.jsx (Send on WhatsApp/SMS, add task, history,
               contacts and reminder settings, tax invoice viewer), Ticks.jsx (delivered / read ticks and notification)
   pages/      Dashboard, CollectionCenter, Invoices, Receipts, Ledgers, Entries (the 14 Create Entries pages), Purchases, Banking, StockItems, Clients, Placeholder

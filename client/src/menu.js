@@ -22,12 +22,12 @@ import {
 } from 'lucide-react';
 import { REPORTS } from './reports.js';
 
-// The sidebar, top to bottom. `accent` tints the icon tile; `blurb` is what a section that is not
+// The sidebar, top to bottom. `blurb` is what a section that is not
 // built yet says it will do.
 export const MENU = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
-  { id: 'collection', label: 'Collection Center', icon: ArrowDownToLine, accent: 'green' },
-  { id: 'reports', label: 'Reports', icon: FileText, accent: 'teal' },
+  { id: 'collection', label: 'Collection Center', icon: ArrowDownToLine },
+  { id: 'reports', label: 'Reports', icon: FileText },
   {
     id: 'sales',
     label: 'Sales',
@@ -70,12 +70,11 @@ export const MENU = [
       { id: 'purchases/debit-notes', label: 'Debit Notes', icon: StickyNote },
     ],
   },
-  { id: 'cash-bank', label: 'Cash & Bank', icon: Banknote, accent: 'green' },
+  { id: 'cash-bank', label: 'Cash & Bank', icon: Banknote },
   {
     id: 'banking',
     label: 'Banking To Tally',
     icon: Landmark,
-    accent: 'teal',
   },
   { id: 'stock', label: 'Stock Items', icon: Box },
 ];

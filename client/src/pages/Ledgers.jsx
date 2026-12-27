@@ -96,11 +96,11 @@ export default function Ledgers({ params }) {
           <table className="sl-table lg-table">
             <thead>
               <tr>
-                <th className="lg-name">COMPANY NAME</th>
-                <th>EMAIL</th>
-                <th>WORKPHONE</th>
-                <th>RECEIVABLES</th>
-                <th>ACCOUNT MANAGER</th>
+                <th className="lg-name">Company name</th>
+                <th>Email</th>
+                <th>Workphone</th>
+                <th>Receivables</th>
+                <th>Account manager</th>
                 <th aria-label="Send ledger on WhatsApp" />
                 <th aria-label="Set autoreminder" />
               </tr>

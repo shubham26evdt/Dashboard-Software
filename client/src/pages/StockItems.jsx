@@ -219,14 +219,14 @@ export default function StockItems({ params }) {
             <table className="sl-table stk-table">
               <thead>
                 <tr>
-                  <SortTh label="ITEM NAME" sortKey="name" sort={sort} onSort={setSort} defaultDir="asc" />
-                  <SortTh label="QTY SOLD" sortKey="qtySold" sort={sort} onSort={setSort} />
-                  <SortTh label="QTY IN STOCK" sortKey="qty" sort={sort} onSort={setSort} />
-                  <SortTh label="SALES BY VALUE" sortKey="salesValue" sort={sort} onSort={setSort} />
-                  {costs && <SortTh label="INVENTORY VALUE" sortKey="value" sort={sort} onSort={setSort} />}
-                  <SortTh label="AVG SALES PRICE" sortKey="avgSalesPrice" sort={sort} onSort={setSort} />
-                  {costs && <SortTh label="AVG COST PRICE" sortKey="avgCostPrice" sort={sort} onSort={setSort} />}
-                  <SortTh label="LAST SALE DATE" sortKey="lastSaleDate" sort={sort} onSort={setSort} />
+                  <SortTh label="Item name" sortKey="name" sort={sort} onSort={setSort} defaultDir="asc" />
+                  <SortTh label="Qty sold" sortKey="qtySold" sort={sort} onSort={setSort} />
+                  <SortTh label="Qty in stock" sortKey="qty" sort={sort} onSort={setSort} />
+                  <SortTh label="Sales by value" sortKey="salesValue" sort={sort} onSort={setSort} />
+                  {costs && <SortTh label="Inventory value" sortKey="value" sort={sort} onSort={setSort} />}
+                  <SortTh label="Avg sales price" sortKey="avgSalesPrice" sort={sort} onSort={setSort} />
+                  {costs && <SortTh label="Avg cost price" sortKey="avgCostPrice" sort={sort} onSort={setSort} />}
+                  <SortTh label="Last sale date" sortKey="lastSaleDate" sort={sort} onSort={setSort} />
                 </tr>
               </thead>
               <tbody>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, ChevronRight, ClipboardPen, Inbox, Loader2, PencilLine, Plus, Search, Share2, Trash2 } from 'lucide-react';
-import { confirmDeleteEntry, formatAmount, formatDay, formatMoney2, formatRupees, formatTallyDay, getEntries, sortRows, useLiveData, useToast } from '../lib.js';
+import { confirmDeleteEntry, formatAmount, formatDay, formatMoney2, formatRupees, formatTallyDay, getEntries, getInvoices, navigate, sortRows, useLiveData, useToast } from '../lib.js';
 import { ENTRY_KINDS, STATUS_LABEL } from '../entries/config.js';
 import { SelectBox, SortTh, Toast, WhatsAppIcon } from '../components/ui.jsx';
 import ShareMenu from '../components/ShareMenu.jsx';
 import ShareInvoiceModal from '../components/ShareInvoiceModal.jsx';
+import Instalments from '../components/Instalments.jsx';
 import EntryForm from '../components/EntryForm.jsx';
 import ReceiptForm from '../components/ReceiptForm.jsx';
 import LedgerForm from '../components/LedgerForm.jsx';
@@ -65,7 +66,7 @@ export function useEntryList(kind, notify) {
   };
 }
 
-/** NOT SYNCED / TO REVIEW / POSTED / ... With `entry`, hovering shows what TallyPrime said. */
+/** Not synced / To review / Posted / ... With `entry`, hovering shows what TallyPrime said. */
 export function Chip({ status, entry }) {
   let title;
   if (entry?.tallyError && status === 'error') title = `TallyPrime refused: ${entry.tallyError}`;
@@ -73,7 +74,7 @@ export function Chip({ status, entry }) {
   else if (status === 'posted') title = 'In TallyPrime';
   return (
     <span className={`en-chip ${status}`} title={title}>
-      {(STATUS_LABEL[status] ?? status).toUpperCase()}
+      {STATUS_LABEL[status] ?? status}
     </span>
   );
 }
@@ -142,6 +143,9 @@ export function InvoiceEntriesTable({ list, filters, notify }) {
   const { entries, error, edit } = list;
   const [sharing, setSharing] = useState(null); // the invoice whose "Share Invoice" window is open
   const stopSharing = useCallback(() => setSharing(null), []);
+  // What TallyPrime says about each one: what is still owed, and what has been paid in parts so far.
+  const { data: tally } = useLiveData(getInvoices);
+  const inTally = useMemo(() => new Map((tally?.invoices ?? []).map((i) => [i.number, i])), [tally]);
   const rows = useMemo(() => {
     if (!entries) return [];
     const q = filters.query.trim().toLowerCase();
@@ -161,14 +165,15 @@ export function InvoiceEntriesTable({ list, filters, notify }) {
       <table className="sl-table en-table">
         <thead>
           <tr>
-            <th>DATE</th>
-            <th>INV. NO.</th>
-            <th>CUSTOMER NAME</th>
-            <th>AMOUNT</th>
-            <th>CREATED BY</th>
-            <th>STATUS</th>
-            <th>SHARE</th>
-            <th>ACTIONS</th>
+            <th>Date</th>
+            <th>Inv. no.</th>
+            <th>Customer name</th>
+            <th>Amount</th>
+            <th>Balance due</th>
+            <th>Created by</th>
+            <th>Status</th>
+            <th>Share</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -182,6 +187,16 @@ export function InvoiceEntriesTable({ list, filters, notify }) {
                 </button>
               </td>
               <td>{formatAmount(e.amount)}</td>
+              <td>
+                {inTally.get(e.number) ? (
+                  <>
+                    {formatAmount(inTally.get(e.number).balance)}
+                    <Instalments invoice={inTally.get(e.number)} />
+                  </>
+                ) : (
+                  <span className="muted">—</span>
+                )}
+              </td>
               <td>{e.createdBy}</td>
               <td>
                 <Chip status={e.status} entry={e} />
@@ -200,7 +215,7 @@ export function InvoiceEntriesTable({ list, filters, notify }) {
           ))}
           {!rows.length && (
             <tr>
-              <td colSpan={8} className="empty">
+              <td colSpan={9} className="empty">
                 {entries.length ? 'No invoices match these filters.' : 'No invoices have been created in the dashboard yet. Use “Create Invoice”.'}
               </td>
             </tr>
@@ -247,13 +262,13 @@ export function SalesOrders() {
             <table className="sl-table en-table">
               <thead>
                 <tr>
-                  <th>DATE</th>
-                  <th>INV. NO.</th>
-                  <th>CUSTOMER NAME</th>
-                  <th>AMOUNT</th>
-                  <th>CREATED BY</th>
-                  <th>STATUS</th>
-                  <th>SHARE</th>
+                  <th>Date</th>
+                  <th>Inv. no.</th>
+                  <th>Customer name</th>
+                  <th>Amount</th>
+                  <th>Created by</th>
+                  <th>Status</th>
+                  <th>Share</th>
                 </tr>
               </thead>
               <tbody>
@@ -328,9 +343,9 @@ export function EntryLedgers() {
           <table className="sl-table en-table roomy">
             <thead>
               <tr>
-                <SortTh label="DATE" sortKey="date" sort={sort} onSort={setSort} />
-                <th>NAME</th>
-                <th>STATUS</th>
+                <SortTh label="Date" sortKey="date" sort={sort} onSort={setSort} />
+                <th>Name</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -368,13 +383,23 @@ export function EntryLedgers() {
 
 // -------------------------------------------------------------- receipts
 
-export function EntryReceipts() {
+/**
+ * `params`: "#/entries/receipts?party=...&invoice=..." (from "Record payment" on an invoice) opens the receipt
+ * screen with that customer and invoice already chosen, for the next instalment.
+ */
+export function EntryReceipts({ params }) {
   const [toast, notify] = useToast();
   const { entries, error, reload } = useEntryList('receipts', notify);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
-  const [form, setForm] = useState(null); // the receipt screen, in place of the list: {} new, { entry } to edit
+  const invoice = params?.get('invoice') ?? '';
+  // the receipt screen, in place of the list: {} new, { entry } to edit, { preset } for an invoice being paid
+  const [form, setForm] = useState(() => (invoice ? { preset: { party: params.get('party') ?? '', invoice } } : null));
   const edit = (entry) => setForm({ entry });
+  const leave = () => {
+    setForm(null);
+    if (invoice) navigate('entries/receipts'); // so a refresh does not open it again
+  };
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -397,12 +422,13 @@ export function EntryReceipts() {
         <ReceiptForm
           key={form.entry?.id ?? 'new'}
           entry={form.entry}
-          onCancel={() => setForm(null)}
+          preset={form.preset}
+          onCancel={leave}
           onChanged={reload}
           onSaved={(message, tone) => {
             reload();
             notify(message, tone);
-            setForm(null);
+            leave();
           }}
         />
         <Fab />
@@ -433,14 +459,14 @@ export function EntryReceipts() {
           <table className="sl-table en-table roomy">
             <thead>
               <tr>
-                <SortTh label="CUSTOMER" sortKey="party" sort={sort} onSort={setSort} defaultDir="asc" className="en-first" />
-                <th>VOUCHER NUMBER</th>
-                <SortTh label="DATE" sortKey="date" sort={sort} onSort={setSort} />
-                <SortTh label="AMOUNT" sortKey="amount" sort={sort} onSort={setSort} />
-                <th>INVOICES</th>
-                <th>STATUS</th>
-                <th>ACTION</th>
-                <th>SHARE</th>
+                <SortTh label="Customer" sortKey="party" sort={sort} onSort={setSort} defaultDir="asc" className="en-first" />
+                <th>Voucher number</th>
+                <SortTh label="Date" sortKey="date" sort={sort} onSort={setSort} />
+                <SortTh label="Amount" sortKey="amount" sort={sort} onSort={setSort} />
+                <th>Invoices</th>
+                <th>Status</th>
+                <th>Action</th>
+                <th>Share</th>
               </tr>
             </thead>
             <tbody>
@@ -621,12 +647,12 @@ export function PurchaseBillsInbox() {
             <table className="en-ctable">
               <thead>
                 <tr>
-                  <th>SRC</th>
-                  <th>VENDOR</th>
-                  <th>AMOUNT</th>
-                  <th>CAPTURED</th>
-                  <th>STATUS</th>
-                  <th>SHARE</th>
+                  <th>Src</th>
+                  <th>Vendor</th>
+                  <th>Amount</th>
+                  <th>Captured</th>
+                  <th>Status</th>
+                  <th>Share</th>
                   <th aria-label="Open" />
                 </tr>
               </thead>

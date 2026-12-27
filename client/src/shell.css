@@ -1,0 +1,559 @@
+/*
+ * The look of the whole app: a sea-teal band with contour lines across the top, coral for the action
+ * to take, amber for late, and controls that are solid objects: they stand on an edge and press down.
+ * Imported last, so it settles the shared controls that each page's own stylesheet also touches.
+ */
+
+/* ------------------------------------------------------------------- type */
+h1,
+h2,
+.xw,
+.kpi-value,
+.ix-stat > strong,
+.ix-kpi > strong,
+.ix-side > strong,
+.pay-stat strong,
+.tb-brand {
+  font-stretch: 118%;
+}
+
+h1,
+h2 {
+  font-weight: 650;
+}
+
+/* ----------------------------------------------------------- top band, nav */
+.app {
+  display: block;
+}
+
+.band {
+  position: sticky;
+  top: -60px; /* the first row scrolls away, the menu stays */
+  z-index: 20;
+  background: var(--brand-900);
+  color: #fff;
+}
+
+.topbar {
+  position: static;
+  min-height: 60px;
+  padding: 10px var(--gutter) 6px;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+}
+
+.tb-brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 11px;
+  margin-right: 14px;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.topbar .tb-company,
+.topbar .tb-sync,
+.topbar .tb-users,
+.topbar .tb-btn.primary,
+.topbar .tb-search,
+.topbar .tb-pill.sendout {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.topbar .tb-company:hover,
+.topbar .tb-sync:hover:not(:disabled),
+.topbar .tb-users:hover,
+.topbar .tb-btn.primary:hover,
+.topbar .tb-search:hover,
+.topbar .tb-pill.sendout:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.topbar .tb-company {
+  flex: 0 1 auto;
+  max-width: 260px;
+}
+
+.topbar .tb-company,
+.topbar .tb-sync,
+.topbar .tb-pill,
+.topbar .tb-btn,
+.tb-search {
+  height: 38px;
+}
+
+.tb-search {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  padding: 0 9px 0 13px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tb-search kbd {
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.topbar .tb-pill.sendout.refused {
+  background: #ffd98a;
+  color: #3d2a00;
+}
+
+.topbar .tb-pill.amber {
+  border-radius: 9px;
+  background: #ffd98a;
+  color: #3d2a00;
+}
+
+.topbar .tb-pill.viewing {
+  border-color: #fff;
+  background: #fff;
+  color: var(--brand-900);
+}
+
+.topbar .tb-avatar {
+  border-radius: 10px;
+  background: #fff;
+  color: var(--brand-900);
+}
+
+.topbar .popover {
+  color: var(--ink);
+}
+
+.topbar button:focus-visible,
+.mainnav button:focus-visible,
+.money :focus-visible {
+  outline: 2px solid #ffd98a;
+  outline-offset: 2px;
+}
+
+.mainnav {
+  display: flex;
+  gap: 2px;
+  padding: 0 calc(var(--gutter) - 12px);
+}
+
+.mn-group {
+  position: relative;
+}
+
+.mn-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.mn-item:hover,
+.mn-item[aria-expanded='true'],
+.mn-item.active {
+  color: #fff;
+}
+
+.mn-item::after {
+  content: '';
+  position: absolute;
+  inset: auto 12px 0;
+  height: 4px;
+  border-radius: 4px 4px 0 0;
+  background: var(--coral);
+  transform: scaleX(0);
+  transition: transform 0.18s;
+}
+
+.mn-item.active::after {
+  transform: none;
+}
+
+.mn-chev {
+  transition: transform 0.18s;
+}
+
+[aria-expanded='true'] > .mn-chev {
+  transform: rotate(180deg);
+}
+
+.mn-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 232px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 5px 0 #b9cfd3, 0 24px 40px -10px rgba(6, 34, 42, 0.45);
+}
+
+.mn-panel.cols {
+  grid-template-columns: repeat(2, 212px);
+}
+
+.mn-panel button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+  text-align: left;
+}
+
+.mn-panel button:hover {
+  background: var(--brand-50);
+}
+
+.mn-panel button.active {
+  background: var(--brand-900);
+  color: #fff;
+}
+
+.mn-ico {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--brand-50);
+  box-shadow: 0 2px 0 var(--brand-200);
+  color: var(--brand-600);
+}
+
+/* search */
+.cmd-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  padding: 12vh 16px 16px;
+  background: rgba(6, 34, 42, 0.6);
+}
+
+.cmd {
+  width: min(560px, 100%);
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 6px 0 #b9cfd3, 0 30px 60px rgba(6, 34, 42, 0.5);
+  color: var(--ink);
+}
+
+.cmd label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cmd input {
+  flex: 1;
+  height: 58px;
+  border: 0;
+  outline: 0;
+  font-size: 17px;
+}
+
+.cmd ul {
+  max-height: min(400px, 56vh);
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cmd li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.cmd li small {
+  margin-left: auto;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.cmd li[aria-selected='true'] {
+  background: var(--brand-900);
+  color: #fff;
+}
+
+.cmd .none {
+  cursor: default;
+}
+
+/* --------------------------------------------------------- pressable keys */
+:is(.btn-primary, .primary-btn, .en-create, .sl-btn-navy, .btn-navy, .stk-add, .ix-btn, .en-btn-blue, .ld-submit, .rc-actions .rc-submit, .group-submit, .ci-btn.primary, .adv-btn.primary, .banner-cta, .key-go) {
+  --face: var(--coral-deep);
+  --edge: #8f2610;
+  border: 0;
+  background: var(--face);
+  color: #fff;
+}
+
+:is(.lg-btn, .en-einvoice, .primary-pill, .remind-btn) {
+  --face: var(--brand-500);
+  --edge: var(--brand-900);
+  border: 0;
+  background: var(--face);
+  color: #fff;
+}
+
+:is(.btn-cancel, .btn-outline, .btn-mint, .btn-reset, .sl-btn-light, .bl-btn, .en-btn-ghost, .team-btn, .adv-btn:not(.primary), .ci-btn:not(.primary), .pager-btn, .lg-btn.lg-btn-wa, .en-share, .todo-go) {
+  --face: #fff;
+  --edge: #b9cfd3;
+  border: 1px solid #c9dadd;
+  background: var(--face);
+  color: var(--brand-800);
+}
+
+:is(.btn-primary, .primary-btn, .en-create, .sl-btn-navy, .btn-navy, .stk-add, .ix-btn, .en-btn-blue, .ld-submit, .rc-actions .rc-submit, .group-submit, .ci-btn, .adv-btn, .banner-cta, .key-go, .lg-btn, .en-einvoice, .primary-pill, .remind-btn, .btn-cancel, .btn-outline, .btn-mint, .btn-reset, .sl-btn-light, .bl-btn, .en-btn-ghost, .team-btn, .pager-btn, .en-share, .todo-go) {
+  border-radius: 9px;
+  box-shadow: 0 3px 0 var(--edge);
+  font-weight: 650;
+  transition: transform 0.08s, box-shadow 0.08s, filter 0.15s;
+}
+
+:is(.btn-primary, .primary-btn, .en-create, .sl-btn-navy, .btn-navy, .stk-add, .ix-btn, .en-btn-blue, .ld-submit, .rc-actions .rc-submit, .group-submit, .ci-btn, .adv-btn, .banner-cta, .key-go, .lg-btn, .en-einvoice, .primary-pill, .remind-btn, .btn-cancel, .btn-outline, .btn-mint, .btn-reset, .sl-btn-light, .bl-btn, .en-btn-ghost, .team-btn, .pager-btn, .en-share):hover:not(:disabled) {
+  background: var(--face);
+  filter: brightness(1.07);
+  transform: none;
+}
+
+:is(.btn-primary, .primary-btn, .en-create, .sl-btn-navy, .btn-navy, .stk-add, .ix-btn, .en-btn-blue, .ld-submit, .rc-actions .rc-submit, .group-submit, .ci-btn, .adv-btn, .banner-cta, .key-go, .lg-btn, .en-einvoice, .primary-pill, .remind-btn, .btn-cancel, .btn-outline, .btn-mint, .btn-reset, .sl-btn-light, .bl-btn, .en-btn-ghost, .team-btn, .pager-btn, .en-share):active:not(:disabled),
+.todo button:active .todo-go {
+  box-shadow: 0 0 0 var(--edge);
+  transform: translateY(3px);
+}
+
+:is(.btn-primary, .primary-btn, .en-create, .sl-btn-navy, .btn-navy, .stk-add, .ix-btn, .en-btn-blue, .ld-submit, .rc-actions .rc-submit, .group-submit):disabled {
+  --face: #dbe5e7;
+  --edge: #c3d2d5;
+  color: #51676b;
+  opacity: 1;
+}
+
+.fab {
+  border-radius: 16px;
+  background: var(--coral-deep);
+  box-shadow: 0 4px 0 #8f2610, 0 16px 24px -8px rgba(6, 34, 42, 0.5);
+}
+
+.fab:hover {
+  background: #d9482a;
+}
+
+.fab.open {
+  background: var(--brand-900);
+  box-shadow: 0 0 0 transparent;
+}
+
+/* ------------------------------------------------------ slabs and tables */
+:is(.sl-table-wrap, .cc-table-wrap, .en-card, .cc-head) {
+  border-color: var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+/* late is amber, as on the picture at the top; coral is kept for buttons */
+.status-box.overdue,
+.bl-status.overdue {
+  border-color: transparent;
+  background: #ffd98a;
+  color: #4a3300;
+}
+
+.status-box.due,
+.bl-status.due {
+  border-color: transparent;
+  background: #d3ebf0;
+  color: #0c4a57;
+}
+
+/* ------------------------------------------------------------ responsive */
+/* smaller laptops: the buttons in the top row keep their icon and name in a tooltip */
+@media (max-width: 1420px) {
+  .topbar .tb-pill.amber .tb-txt,
+  .topbar .tb-btn.primary .tb-txt {
+    display: none;
+  }
+
+  .topbar .tb-pill.amber,
+  .topbar .tb-btn.primary {
+    padding: 0 11px;
+  }
+}
+
+@media (max-width: 1320px) {
+  .mn-item > svg:first-child {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .band {
+    top: 0;
+  }
+
+  .topbar {
+    padding-bottom: 10px;
+  }
+
+  .tb-hamburger {
+    display: grid;
+  }
+
+  .tb-search .tb-txt,
+  .tb-search kbd {
+    display: none;
+  }
+
+  .tb-search {
+    padding: 0 11px;
+  }
+
+  .mainnav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    display: block;
+    width: min(320px, 86vw);
+    padding: 18px 14px;
+    overflow-y: auto;
+    background: var(--brand-900);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.2s, visibility 0.2s;
+  }
+
+  .mainnav.open {
+    box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
+    visibility: visible;
+    transform: none;
+  }
+
+  .mn-item {
+    width: 100%;
+    height: 48px;
+    border-radius: 10px;
+    font-size: 16px;
+  }
+
+  .mn-item > svg:first-child {
+    display: block;
+  }
+
+  .mn-item.active {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .mn-item::after {
+    inset: 12px auto 12px 0;
+    width: 4px;
+    height: auto;
+  }
+
+  .mn-chev {
+    margin-left: auto;
+  }
+
+  .mn-panel,
+  .mn-panel.cols {
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 4px 0 10px;
+  }
+
+  .nav-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: block;
+    border: 0;
+    background: rgba(6, 34, 42, 0.55);
+  }
+}
+
+@media (max-width: 760px) {
+  .tb-brand span {
+    display: none;
+  }
+
+  .tb-brand {
+    margin: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .tb-brand {
+    display: none;
+  }
+
+  .topbar .company-menu {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .topbar .tb-company {
+    width: 100%;
+    max-width: none;
+  }
+
+  .todo button {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    padding: 6px 0;
+  }
+
+  .today > section {
+    padding: 18px 14px 10px;
+  }
+
+  .todo-go {
+    height: 40px;
+  }
+}
+
+@media print {
+  .band {
+    display: none;
+  }
+}

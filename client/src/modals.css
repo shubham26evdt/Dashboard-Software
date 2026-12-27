@@ -11,7 +11,7 @@ body.modal-open {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(17, 22, 38, 0.45);
+  background: rgba(24, 33, 35, 0.45);
   animation: modal-fade 0.14s ease-out;
 }
 
@@ -27,11 +27,11 @@ body.modal-open {
   max-height: calc(100vh - 39px);
   overflow-y: auto;
   padding: 21px 23px 18px;
-  border-radius: 11px;
+  border-radius: 18px;
   background: #fff;
-  box-shadow: 0 24px 60px rgba(17, 22, 38, 0.28);
-  color: #1c2130;
-  font-family: Manrope, system-ui, sans-serif;
+  box-shadow: 0 24px 60px rgba(24, 33, 35, 0.28);
+  color: #1b2426;
+  font-family: 'Archivo Variable', system-ui, sans-serif;
   animation: modal-rise 0.16s ease-out;
 }
 
@@ -63,7 +63,7 @@ body.modal-open {
 
 .modal-head p {
   margin: 3.5px 0 0;
-  color: #6b7184;
+  color: #6a7476;
   font-size: 12px;
 }
 
@@ -76,21 +76,21 @@ body.modal-open {
   padding: 0;
   border: 0;
   border-radius: 8px;
-  background: #f1f2f5;
-  color: #4b5163;
+  background: #f1f2f2;
+  color: #4a5456;
   cursor: pointer;
 }
 
 .modal-close:hover {
-  background: #e5e7ed;
-  color: #1c2130;
+  background: #e5e8e8;
+  color: #1b2426;
 }
 
 .modal button:focus-visible,
 .modal input:focus-visible,
 .modal select:focus-visible,
 .modal textarea:focus-visible {
-  outline: 2px solid #3f5af0;
+  outline: 2px solid var(--brand-500);
   outline-offset: 2px;
 }
 
@@ -115,7 +115,7 @@ body.modal-open {
   align-items: center;
   gap: 6.5px;
   margin-bottom: 15px;
-  color: #6b7184;
+  color: #6a7476;
   font-size: 11px;
 }
 
@@ -137,7 +137,7 @@ body.modal-open {
   padding: 0;
   border: 0;
   background: none;
-  color: #3f5af0;
+  color: var(--brand-500);
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
@@ -162,29 +162,29 @@ body.modal-open {
 }
 
 .btn-primary {
-  border: 1px solid #3f5af0;
-  background: #3f5af0;
+  border: 1px solid var(--brand-500);
+  background: var(--brand-500);
   color: #fff;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #2f49dc;
+  background: var(--brand-700);
 }
 
 .btn-primary:disabled {
-  border-color: #aab5f5;
-  background: #aab5f5;
+  border-color: #93c4cf;
+  background: #93c4cf;
   cursor: not-allowed;
 }
 
 .btn-cancel {
-  border: 1px solid #d9dce4;
+  border: 1px solid #d9ddde;
   background: #fff;
-  color: #1c2130;
+  color: #1b2426;
 }
 
 .btn-cancel:hover:not(:disabled) {
-  background: #f6f7fa;
+  background: #f6f7f7;
 }
 
 .btn-cancel.small {
@@ -225,7 +225,7 @@ body.modal-open {
   gap: 8px;
   height: 36px;
   padding: 0 13px 0 11px;
-  border: 1px solid #d9dce4;
+  border: 1px solid #d9ddde;
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
@@ -234,8 +234,8 @@ body.modal-open {
 }
 
 .recipient.on {
-  border-color: #3f5af0;
-  background: #f3f5ff;
+  border-color: var(--brand-500);
+  background: #f2f7f8;
 }
 
 .recipient input {
@@ -245,7 +245,7 @@ body.modal-open {
 }
 
 .recipient:has(input:focus-visible) {
-  outline: 2px solid #3f5af0;
+  outline: 2px solid var(--brand-500);
   outline-offset: 2px;
 }
 
@@ -256,7 +256,7 @@ body.modal-open {
   place-items: center;
   width: 15px;
   height: 15px;
-  border: 1.6px solid #a3a8b8;
+  border: 1.6px solid #a2abad;
   background: #fff;
 }
 
@@ -269,12 +269,12 @@ body.modal-open {
 }
 
 .recipient.on .fake-radio {
-  border: 5px solid #3f5af0;
+  border: 5px solid var(--brand-500);
 }
 
 .recipient.on .fake-check {
-  border-color: #3f5af0;
-  background: #3f5af0;
+  border-color: var(--brand-500);
+  background: var(--brand-500);
 }
 
 .recipient.on .fake-check::after {
@@ -289,15 +289,15 @@ body.modal-open {
 
 .no-recipient {
   padding: 9px 11px;
-  border: 1px dashed #d9dce4;
+  border: 1px dashed #d9ddde;
   border-radius: 8px;
-  color: #6b7184;
+  color: #6a7476;
   font-size: 11px;
 }
 
 .hint {
   margin: 8px 0 18px;
-  color: #6b7184;
+  color: #6a7476;
   font-size: 11px;
 }
 
@@ -306,9 +306,9 @@ body.modal-open {
   width: 100%;
   min-height: 172px;
   padding: 11px 13px;
-  border: 1px solid #d9dce4;
+  border: 1px solid #d9ddde;
   border-radius: 8px;
-  color: #1c2130;
+  color: #1b2426;
   font: inherit;
   font-size: 12px;
   line-height: 1.55;
@@ -316,13 +316,13 @@ body.modal-open {
 }
 
 .message-box:focus {
-  border-color: #3f5af0;
+  border-color: var(--brand-500);
   outline: none;
 }
 
 .char-count {
   margin-top: 6.5px;
-  color: #6b7184;
+  color: #6a7476;
   font-size: 11px;
   text-align: right;
 }
@@ -335,10 +335,10 @@ body.modal-open {
   max-width: 221px;
   height: 36px;
   padding: 0 11px;
-  border: 1px solid #d9dce4;
+  border: 1px solid #d9ddde;
   border-radius: 8px;
   background: #fff;
-  color: #1c2130;
+  color: #1b2426;
   font: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -352,12 +352,12 @@ body.modal-open {
 }
 
 .attachment:hover {
-  background: #f6f7fa;
+  background: #f6f7f7;
 }
 
 .pdf-icon {
   flex: none;
-  color: #e5333a;
+  color: #c62f2f;
 }
 
 /* ------------------------------------------------ contacts & reminders */
@@ -372,7 +372,7 @@ body.modal-open {
 }
 
 .contact-list {
-  border: 1px solid #e3e5eb;
+  border: 1px solid #e3e6e6;
   border-radius: 10px;
 }
 
@@ -386,16 +386,16 @@ body.modal-open {
 }
 
 .contact-row + .contact-row {
-  border-top: 1px solid #eceef2;
+  border-top: 1px solid #eceeee;
 }
 
 .contact-row.editing {
-  background: #f6f8ff;
+  background: #f5f9fa;
 }
 
 .contact-row.empty {
   display: block;
-  color: #6b7184;
+  color: #6a7476;
 }
 
 .contact-row > span {
@@ -415,17 +415,17 @@ body.modal-open {
 .ct-email svg,
 .ct-phone svg {
   flex: none;
-  color: #6b7184;
+  color: #6a7476;
 }
 
 .ct-email.none {
-  color: #8a8fa0;
+  color: #5f7378;
   font-style: italic;
   font-weight: 500;
 }
 
 .ct-wa {
-  color: #4b5163;
+  color: #4a5456;
 }
 
 .ct-wa:not(:empty)::before {
@@ -440,7 +440,7 @@ body.modal-open {
   padding: 2.5px 8px;
   border-radius: 999px;
   background: #e3f7ec;
-  color: #11905f;
+  color: #18794e;
   font-size: 10px;
   font-weight: 700;
 }
@@ -450,7 +450,7 @@ body.modal-open {
   border: 0;
   border-radius: 999px;
   background: none;
-  color: #6b7184;
+  color: #6a7476;
   font: inherit;
   font-size: 10px;
   font-weight: 600;
@@ -458,8 +458,8 @@ body.modal-open {
 }
 
 .make-primary:hover {
-  background: #f1f2f5;
-  color: #1c2130;
+  background: #f1f2f2;
+  color: #1b2426;
 }
 
 .ct-actions {
@@ -475,23 +475,23 @@ body.modal-open {
   border: 0;
   border-radius: 6.5px;
   background: none;
-  color: #6b7184;
+  color: #6a7476;
   cursor: pointer;
 }
 
 .ct-actions button:hover {
-  background: #f1f2f5;
-  color: #1c2130;
+  background: #f1f2f2;
+  color: #1b2426;
 }
 
 .ct-actions button:last-child:hover {
-  color: #e5333a;
+  color: #c62f2f;
 }
 
 .add-contact,
 .reminder-card {
   padding: 15px;
-  border: 1px solid #e3e5eb;
+  border: 1px solid #e3e6e6;
   border-radius: 10px;
 }
 
@@ -503,7 +503,7 @@ body.modal-open {
 .input-label {
   display: grid;
   gap: 5px;
-  color: #4b5163;
+  color: #4a5456;
   font-size: 11px;
   font-weight: 600;
 }
@@ -513,10 +513,10 @@ body.modal-open {
   width: 100%;
   height: 34px;
   padding: 0 10px;
-  border: 1px solid #d9dce4;
+  border: 1px solid #d9ddde;
   border-radius: 6.5px;
   background: #fff;
-  color: #1c2130;
+  color: #1b2426;
   font: inherit;
   font-size: 11px;
   font-weight: 500;
@@ -524,7 +524,7 @@ body.modal-open {
 
 .input-label input:focus,
 .input-label select:focus {
-  border-color: #3f5af0;
+  border-color: var(--brand-500);
   outline: none;
 }
 
@@ -545,22 +545,22 @@ body.modal-open {
 
 .prefixed {
   display: flex;
-  border: 1px solid #d9dce4;
+  border: 1px solid #d9ddde;
   border-radius: 6.5px;
   overflow: hidden;
 }
 
 .prefixed:focus-within {
-  border-color: #3f5af0;
+  border-color: var(--brand-500);
 }
 
 .prefixed .prefix {
   display: grid;
   place-items: center;
   padding: 0 10px;
-  border-right: 1px solid #d9dce4;
-  background: #f6f7fa;
-  color: #4b5163;
+  border-right: 1px solid #d9ddde;
+  background: #f6f7f7;
+  color: #4a5456;
   font-size: 11px;
 }
 
@@ -570,8 +570,8 @@ body.modal-open {
 }
 
 .prefixed.disabled input {
-  background: #f6f7fa;
-  color: #8a8fa0;
+  background: #f6f7f7;
+  color: #5f7378;
 }
 
 .same-check {
@@ -586,7 +586,7 @@ body.modal-open {
 .same-check input {
   width: 13px;
   height: 13px;
-  accent-color: #3f5af0;
+  accent-color: var(--brand-500);
 }
 
 .add-actions {
@@ -613,7 +613,7 @@ body.modal-open {
 }
 
 .reminder-summary small {
-  color: #6b7184;
+  color: #6a7476;
   font-size: 11px;
 }
 
@@ -622,7 +622,7 @@ body.modal-open {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #b9bdc9;
+  background: #b8bfc0;
 }
 
 .reminder-dot.on {
@@ -633,7 +633,7 @@ body.modal-open {
 .advanced {
   margin-top: 13px;
   padding-top: 13px;
-  border-top: 1px solid #eceef2;
+  border-top: 1px solid #eceeee;
 }
 
 .switch-row {
@@ -655,7 +655,7 @@ body.modal-open {
   width: 31px;
   height: 18px;
   border-radius: 999px;
-  background: #c9ccd6;
+  background: #c8cecf;
   transition: background 0.15s;
 }
 
@@ -680,7 +680,7 @@ body.modal-open {
 }
 
 .switch-row input:focus-visible + .switch {
-  outline: 2px solid #3f5af0;
+  outline: 2px solid var(--brand-500);
   outline-offset: 2px;
 }
 
@@ -713,18 +713,18 @@ body .toast {
   gap: 6.5px;
   padding: 13px 10px;
   overflow-y: auto;
-  border-right: 1px solid #e3e5eb;
-  background: #f6f7fa;
+  border-right: 1px solid #e3e6e6;
+  background: #f6f7f7;
 }
 
 .inv-card {
   display: grid;
   gap: 2.5px;
   padding: 10px 11px;
-  border: 1px solid #e3e5eb;
+  border: 1px solid #e3e6e6;
   border-radius: 8px;
   background: #fff;
-  color: #1c2130;
+  color: #1b2426;
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -736,18 +736,18 @@ body .toast {
 }
 
 .inv-card span {
-  color: #6b7184;
+  color: #6a7476;
   font-size: 11px;
 }
 
 .inv-card:hover {
-  border-color: #c5cdfb;
+  border-color: #b6d7df;
 }
 
 .inv-card.on {
-  border-color: #3f5af0;
-  background: #eef1ff;
-  box-shadow: inset 3px 0 0 #3f5af0;
+  border-color: var(--brand-500);
+  background: #ecf4f6;
+  box-shadow: inset 3px 0 0 var(--brand-500);
 }
 
 .viewer-doc {
@@ -846,11 +846,11 @@ body .toast {
   place-items: center;
   width: 38px;
   height: 38px;
-  border: 2px solid #1d2b6b;
+  border: 2px solid #033a43;
   border-radius: 6.5px;
-  color: #1d2b6b;
+  color: #033a43;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .seller b {
@@ -963,6 +963,45 @@ body .toast {
   border-top: 0;
 }
 
+/* payments received so far (the instalments) and the latest balance */
+.ti-pay {
+  border: 1px solid #222;
+  border-top: 0;
+}
+
+.ti-pay > b {
+  display: block;
+  padding: 3.5px 4px 3px;
+  font-size: 10.5px;
+}
+
+.ti-pay table {
+  border-left: 0;
+  border-right: 0;
+}
+
+.ti-pay tr:last-child td {
+  border-bottom: 0;
+}
+
+.ti-pay td:first-child,
+.ti-pay th:first-child {
+  border-left: 0;
+}
+
+.ti-pay td:last-child,
+.ti-pay th:last-child {
+  border-right: 0;
+}
+
+.ti-pay tr.sum td {
+  font-weight: 700;
+}
+
+.ti-pay tr.due td {
+  font-size: 11px;
+}
+
 .ti-foot {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1039,7 +1078,7 @@ body .toast {
     max-height: 74px;
     overflow-x: auto;
     border-right: 0;
-    border-bottom: 1px solid #e3e5eb;
+    border-bottom: 1px solid #e3e6e6;
   }
 
   .inv-card {
@@ -1105,14 +1144,14 @@ body .toast {
 /* ------------------------------------------- shared look of the CRM pop-ups */
 
 .modal-head h2 {
-  color: #111a45;
+  color: #01242b;
 }
 
 .soft-card {
   padding: 15px 16px;
-  border: 1px solid #e8ecf3;
+  border: 1px solid #e9edec;
   border-radius: 11px;
-  background: #f6f8fb;
+  background: #f6f8f8;
 }
 
 .red {
@@ -1124,7 +1163,7 @@ body .toast {
 }
 
 .input-label.strong {
-  color: #1c2750;
+  color: #093037;
   font-size: 12px;
   font-weight: 700;
 }
@@ -1134,22 +1173,22 @@ body .toast {
 }
 
 .contacts-modal .add-contact {
-  border-color: #e8ecf3;
-  background: #f6f8fb;
+  border-color: #e9edec;
+  background: #f6f8f8;
 }
 
 .contacts-modal .reminder-card {
-  border-color: #e8ecf3;
+  border-color: #e9edec;
 }
 
 .contacts-modal .modal-foot {
   margin-top: 21px;
   padding-top: 13px;
-  border-top: 1px solid #eceef2;
+  border-top: 1px solid #eceeee;
 }
 
 .reminder-summary p {
-  color: #4b5163;
+  color: #4a5456;
   font-weight: 600;
 }
 
@@ -1171,7 +1210,7 @@ body .toast {
 
 .task-summary span {
   display: block;
-  color: #5c6584;
+  color: #536b71;
   font-size: 11px;
 }
 
@@ -1206,9 +1245,9 @@ body .toast {
   height: auto;
   min-height: 80px;
   padding: 10px 11px;
-  border: 1px solid #cfd6e4;
+  border: 1px solid #d0d8da;
   background: #fff;
-  color: #1c2130;
+  color: #1b2426;
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -1217,23 +1256,23 @@ body .toast {
 }
 
 .task-modal .input-label textarea:focus {
-  border-color: #3f5af0;
+  border-color: var(--brand-500);
   outline: none;
 }
 
 .task-modal textarea::placeholder,
 .task-modal .prefixed input::placeholder {
-  color: #a2a9bb;
+  color: #6c8084;
 }
 
 .task-modal .prefixed {
-  border-color: #cfd6e4;
+  border-color: #d0d8da;
   border-radius: 8px;
 }
 
 .task-modal .prefixed .prefix {
-  border-color: #cfd6e4;
-  background: #eef2f8;
+  border-color: #d0d8da;
+  background: #eff2f2;
   font-weight: 600;
 }
 
@@ -1247,13 +1286,13 @@ body .toast {
 .date-field {
   position: relative;
   display: block;
-  border: 1px solid #cfd6e4;
+  border: 1px solid #d0d8da;
   border-radius: 8px;
   background: #fff;
 }
 
 .date-field:focus-within {
-  border-color: #3f5af0;
+  border-color: var(--brand-500);
 }
 
 .date-field.invalid {
@@ -1264,7 +1303,7 @@ body .toast {
   width: 100%;
   border: 0;
   background: transparent;
-  color: #1c2130;
+  color: #1b2426;
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -1288,7 +1327,7 @@ body .toast {
   position: absolute;
   top: 50%;
   left: 11px;
-  color: #a2a9bb;
+  color: #6c8084;
   font-size: 12px;
   font-weight: 400;
   transform: translateY(-50%);
@@ -1299,7 +1338,7 @@ body .toast {
   position: absolute;
   top: 50%;
   right: 11px;
-  color: #5c6584;
+  color: #536b71;
   transform: translateY(-50%);
   pointer-events: none;
 }
@@ -1312,7 +1351,7 @@ body .toast {
 
 .age-table {
   overflow: hidden;
-  border: 1px solid #e3e5eb;
+  border: 1px solid #e3e6e6;
   border-radius: 11px;
 }
 
@@ -1323,13 +1362,12 @@ body .toast {
 
 .age-table th {
   padding: 12px 15px;
-  background: #1f2a6b;
+  background: #003943;
   color: #fff;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.01em;
   text-align: left;
-  text-transform: uppercase;
 }
 
 .age-table td {
@@ -1342,7 +1380,7 @@ body .toast {
 }
 
 .modal-foot .btn-primary {
-  box-shadow: 0 4px 10px rgba(63, 90, 240, 0.28);
+  box-shadow: 0 4px 10px rgba(3, 116, 133, 0.22);
 }
 
 .modal-foot .btn-primary:disabled {
@@ -1352,8 +1390,8 @@ body .toast {
 /* ---------------------------------------------------- Communication history */
 
 .history-modal {
-  --cc-navy: #1f2a6b;
-  --cc-line: #e4e7f0;
+  --cc-navy: var(--brand-500);
+  --cc-line: #e3e8e9;
   display: flex;
   flex-direction: column;
   width: min(1025px, 100%);
@@ -1378,10 +1416,10 @@ body .toast {
   gap: 7.5px;
   height: 34px;
   padding: 0 15px;
-  border: 1px solid #d9dce4;
+  border: 1px solid #d9ddde;
   border-radius: 999px;
   background: #fff;
-  color: #2b3358;
+  color: #1d3b42;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -1391,24 +1429,24 @@ body .toast {
 .history-tabs button span {
   padding: 1px 7.5px;
   border-radius: 999px;
-  background: #eef0f6;
-  color: #8a91a8;
+  background: #eef1f1;
+  color: #5a7177;
   font-size: 11px;
 }
 
 .history-tabs button:hover:not(.on) {
-  background: #f6f7fa;
+  background: #f6f7f7;
 }
 
 .history-tabs button.on {
-  border-color: #1b2566;
-  background: #1b2566;
+  border-color: #02353d;
+  background: #02353d;
   color: #fff;
 }
 
 .history-tabs button.on span {
   background: rgba(255, 255, 255, 0.22);
-  color: #e7eaff;
+  color: #e3eef0;
 }
 
 .history-card {
@@ -1417,7 +1455,7 @@ body .toast {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid #e3e5eb;
+  border: 1px solid #e3e6e6;
   border-radius: 11px;
 }
 
@@ -1438,18 +1476,17 @@ body .toast {
   top: 0;
   z-index: 1;
   padding: 15px 16px;
-  background: #1b2566;
+  background: #02353d;
   color: #fff;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.01em;
   text-align: left;
-  text-transform: uppercase;
 }
 
 .history-scroll td {
   padding: 11px 16px;
-  border-top: 1px solid #eef0f4;
+  border-top: 1px solid #eef0f0;
   vertical-align: middle;
   font-size: 12px;
 }
@@ -1459,14 +1496,14 @@ body .toast {
 }
 
 .history-scroll tbody tr:hover td {
-  background: #f7f8fb;
+  background: #f7f8f8;
 }
 
 .type-cell {
   display: flex;
   align-items: center;
   gap: 11px;
-  color: #111a45;
+  color: #01242b;
   font-weight: 700;
 }
 
@@ -1484,13 +1521,13 @@ body .toast {
 }
 
 .ch-badge.call {
-  background: #eaf0ff;
-  color: #3b5bdb;
+  background: #eaf2f4;
+  color: #07788a;
 }
 
 .ch-badge.mail {
   background: #fdeceb;
-  color: #e5333a;
+  color: #c62f2f;
 }
 
 .ch-badge.sms {
@@ -1502,24 +1539,24 @@ body .toast {
   max-width: 238px;
   white-space: normal;
   line-height: 1.4;
-  color: #111a45;
+  color: #01242b;
   font-weight: 700;
 }
 
 .history-scroll td strong {
   display: block;
-  color: #111a45;
+  color: #01242b;
 }
 
 .history-scroll td small {
   display: block;
   margin-top: 2px;
-  color: #6b7184;
+  color: #6a7476;
   font-size: 11px;
 }
 
 .history-scroll .mgr {
-  color: #111a45;
+  color: #01242b;
   font-weight: 600;
 }
 
@@ -1528,14 +1565,14 @@ body .toast {
   padding: 4px 12px;
   border-radius: 999px;
   background: #e3f7ec;
-  color: #11905f;
+  color: #18794e;
   font-size: 11px;
   font-weight: 600;
 }
 
 .no-rows {
   padding: 39px 0 !important;
-  color: #6b7184;
+  color: #6a7476;
   text-align: center;
 }
 
@@ -1545,8 +1582,8 @@ body .toast {
   justify-content: space-between;
   gap: 11px;
   padding: 11px 16px;
-  border-top: 1px solid #e3e5eb;
-  color: #6b7184;
+  border-top: 1px solid #e3e6e6;
+  color: #6a7476;
   font-size: 12px;
 }
 

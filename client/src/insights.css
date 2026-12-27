@@ -1,15 +1,11 @@
 /* ------------------------------------------- dashboard: lower sections */
 
 .ix-section {
-  margin-top: 33px;
+  margin-top: 44px;
 }
 
 .ix-head {
   margin-bottom: 13px;
-}
-
-.ix-head h2 {
-  font-weight: 500;
 }
 
 .ix-grid {
@@ -40,8 +36,9 @@
 
 .ix-card {
   min-width: 0;
-  padding: 16px 18px;
-  border-radius: 15px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--card, #fff);
   box-shadow: var(--shadow);
 }
@@ -49,8 +46,8 @@
 .ix-card h3 {
   margin: 0;
   color: var(--ink);
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
@@ -75,7 +72,7 @@
 }
 
 .ix-section .indigo {
-  color: #2f3cb0 !important;
+  color: var(--brand-500) !important;
 }
 
 /* a card that opens the page behind its figure */
@@ -92,7 +89,7 @@
 }
 
 .ix-link:focus-visible {
-  outline: 2px solid var(--brand-indigo);
+  outline: 2px solid var(--brand-500);
   outline-offset: 2px;
 }
 
@@ -108,7 +105,7 @@
   align-items: center;
   gap: 8px;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 13.5px;
 }
 
 .ix-icon {
@@ -120,18 +117,19 @@
 }
 
 .ix-icon.green {
-  background: var(--green-soft);
+  background: var(--brand-50);
+  color: var(--brand-500);
 }
 
 .ix-icon.blue {
-  background: var(--blue-soft);
-  color: var(--blue);
+  background: var(--brand-50);
+  color: var(--brand-500);
 }
 
 .ix-kpi strong {
   color: var(--ink);
   font-size: 19px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
@@ -141,7 +139,7 @@
 .ix-kpi strong.red,
 .ix-stat strong.red,
 .ix-side strong.red {
-  color: #d92d20;
+  color: var(--red);
 }
 
 .ix-delta {
@@ -156,11 +154,11 @@
 }
 
 .ix-delta.blue {
-  color: #2f3cb0;
+  color: #035967;
 }
 
 .ix-delta.red {
-  color: #d92d20;
+  color: var(--red);
 }
 
 .ix-delta.muted {
@@ -179,7 +177,7 @@
   align-items: center;
   justify-content: space-between;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 13.5px;
 }
 
 .ix-info {
@@ -191,13 +189,13 @@
 .ix-stat strong {
   color: var(--ink);
   font-size: 21px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .ix-stat-sub {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -215,8 +213,8 @@
   padding: 0 31px 0 13px;
   border: 0;
   border-radius: 999px;
-  background: #e3f6ef;
-  color: #0b6b54;
+  background: var(--brand-50);
+  color: var(--brand-700);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -231,16 +229,16 @@
 .ix-range svg {
   position: absolute;
   right: 11px;
-  color: #0b6b54;
+  color: var(--brand-700);
   pointer-events: none;
 }
 
 .ix-tag {
   padding: 4px 10px;
   border-radius: 999px;
-  background: #e3f6ef;
-  color: #0b6b54;
-  font-size: 11px;
+  background: var(--brand-50);
+  color: var(--brand-700);
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -265,16 +263,16 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   background: #fff;
-  box-shadow: 0 8px 24px rgba(7, 13, 75, 0.14);
+  box-shadow: 0 8px 24px rgba(1, 36, 43, 0.14);
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: 12px;
   pointer-events: none;
   transform: translateY(-100%);
 }
 
 .chart-tip strong {
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .chart-tip span {
@@ -331,7 +329,7 @@
   margin-bottom: 11px;
   padding: 7.5px 13px;
   border-radius: 8px;
-  background: var(--blue-soft);
+  background: var(--brand-50);
   color: var(--ink-2);
   font-size: 13px;
 }
@@ -339,11 +337,11 @@
 .ix-split-pill b {
   margin-right: 3.5px;
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .ix-split-pill .indigo b {
-  color: #2f3cb0;
+  color: #035967;
 }
 
 /* ageing summary */
@@ -372,12 +370,12 @@
 .ix-ageing strong {
   color: var(--ink);
   font-size: 19px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .ix-ageing small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .ix-note {
@@ -399,15 +397,13 @@
 .ix-foot-stats span {
   display: block;
   color: var(--muted);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
 }
 
 .ix-foot-stats strong {
   color: var(--ink);
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .ix-foot-stats strong.big {
@@ -436,10 +432,10 @@
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: var(--blue-soft);
-  color: #2f3cb0;
-  font-size: 11px;
-  font-weight: 800;
+  background: var(--brand-50);
+  color: #035967;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .ix-top-name {
@@ -454,7 +450,7 @@
 
 .ix-top-list strong {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* insight banner */
@@ -464,21 +460,21 @@
   justify-content: space-between;
   gap: 20px;
   padding: 18px 21px;
-  border: 1px solid #c7ece0;
+  border: 1px solid var(--brand-200);
   border-radius: 15px;
-  background: #e6f7f1;
+  background: var(--brand-50);
 }
 
 .ix-insight h3 {
   margin: 0 0 5px;
   color: var(--ink);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .ix-insight p {
   margin: 0;
-  color: #0b6b54;
+  color: var(--brand-700);
   font-size: 13px;
   line-height: 1.55;
 }
@@ -489,16 +485,16 @@
   padding: 0 18px;
   border: 0;
   border-radius: 10px;
-  background: #3f5af0;
+  background: var(--brand-500);
   color: #fff;
   font: inherit;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .ix-btn:hover {
-  background: #2f49dc;
+  background: var(--brand-700);
 }
 
 /* payables timeline */
@@ -533,7 +529,7 @@
 
 .ix-timeline-row strong {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .ix-track {
@@ -541,7 +537,7 @@
   height: 5px;
   overflow: hidden;
   border-radius: 5px;
-  background: #eef0f5;
+  background: #eef1f0;
 }
 
 .ix-track > span {
@@ -554,8 +550,8 @@
   margin: 16px 0 0;
   padding: 10px 13px;
   border-radius: 10px;
-  background: #e6f7f1;
-  color: #0b6b54;
+  background: var(--brand-50);
+  color: var(--brand-700);
   font-size: 13px;
 }
 
@@ -584,22 +580,22 @@
   gap: 3.5px;
   color: var(--ink);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .ix-side small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .ix-side small b {
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .ix-navy {
   padding: 15px 18px;
   border-radius: 15px;
-  background: #1b2566;
+  background: linear-gradient(135deg, var(--brand-700), var(--brand-900));
   color: #fff;
 }
 
@@ -623,7 +619,7 @@
   background: transparent;
   color: #fff;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }

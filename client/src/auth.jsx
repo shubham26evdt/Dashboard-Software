@@ -172,6 +172,14 @@ export default function AuthGate({ children }) {
 function AuthShell({ title, lead, children }) {
   return (
     <main className="auth-page">
+      <aside className="auth-side" aria-hidden="true">
+        <p>Know what you are owed, what you owe, and what is in the bank.</p>
+        <svg viewBox="0 0 600 260" preserveAspectRatio="none">
+          <path className="far" d="M0 190C70 180 110 120 180 135S300 170 370 100S520 60 600 20V260H0Z" />
+          <path className="near" d="M0 225C80 215 130 175 210 185S340 215 410 150S530 120 600 85V260H0Z" />
+          <path className="line" d="M0 225C80 215 130 175 210 185S340 215 410 150S530 120 600 85" />
+        </svg>
+      </aside>
       <section className="auth-card">
         <div className="auth-brand">
           <img src="/favicon.svg" alt="" width="34" height="34" />

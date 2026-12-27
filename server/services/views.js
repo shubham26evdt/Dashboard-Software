@@ -7,6 +7,7 @@ import {
   customerMeta,
   customerProfile,
   getSettings,
+  listEntries,
   pendingFollowUps,
 } from '../store/db.js';
 import { monthEndBalances, payablesBuckets } from './insights.js';
@@ -124,10 +125,42 @@ export function buildCollections(snapshot) {
 
 // --------------------------------------------------------------- Invoices
 
+/**
+ * What was paid against each invoice, in the order it was paid: the receipts (and credit notes) that settle a
+ * bill of the invoice's number, each with the part of it that went to that bill. One receipt can pay several
+ * invoices, and several receipts can pay one: that is how a bill is paid in instalments.
+ */
+function paymentsByBill(snapshot) {
+  const byRef = new Map();
+  for (const v of snapshot.vouchers) {
+    const kind = isReceipt(v) ? 'Receipt' : /credit note/i.test(v.type) ? 'Credit note' : null;
+    if (!kind) continue;
+    for (const a of v.allocations ?? []) {
+      if (!/agst/i.test(a.type) || !(a.amount > 0)) continue;
+      if (!byRef.has(a.ref)) byRef.set(a.ref, []);
+      byRef.get(a.ref).push({ date: v.date, number: v.number, kind, mode: kind === 'Receipt' ? (MODE_LABELS[v.mode.toLowerCase()] ?? v.mode) : '', amount: round2(a.amount) });
+    }
+  }
+  for (const list of byRef.values()) list.sort((x, y) => (x.date ?? '').localeCompare(y.date ?? '') || String(x.number).localeCompare(String(y.number), undefined, { numeric: true }));
+  return byRef;
+}
+
+/** Receipts saved in the dashboard that TallyPrime has not taken yet (it was closed): what each says it pays, by invoice. */
+function waitingByBill() {
+  const waiting = new Map();
+  for (const e of listEntries('receipts')) {
+    if (e.status !== 'not_synced' || e.details?.regular === false) continue;
+    (e.details?.invoices ?? []).forEach((ref, i) => waiting.set(ref, round2((waiting.get(ref) ?? 0) + (Number(e.details?.applied?.[i]) || 0))));
+  }
+  return waiting;
+}
+
 export function buildInvoices(snapshot) {
   const today = isoToday();
   const groupOf = groupLookup(snapshot);
   const outstanding = new Map(snapshot.receivables.map((b) => [b.ref, b]));
+  const payments = paymentsByBill(snapshot);
+  const waiting = waitingByBill();
   const seen = new Set();
 
   const fromVouchers = snapshot.vouchers.filter(isSales).map((v) => {
@@ -142,13 +175,21 @@ export function buildInvoices(snapshot) {
   // Outstanding bills older than the voucher history window.
   const olderBills = snapshot.receivables
     .filter((b) => !seen.has(b.ref))
-    .map((b) => ({ date: b.date, number: b.ref, voucherNumber: b.ref, party: b.party, amount: b.amount, dueDate: b.dueDate, balance: b.amount }));
+    .map((b) => ({ date: b.date, number: b.ref, voucherNumber: b.ref, party: b.party, amount: b.amount, dueDate: b.dueDate, balance: b.amount, older: true }));
 
   const invoices = [...fromVouchers, ...olderBills]
     .map((inv) => {
       const overdueDays = daysSince(inv.dueDate, today) ?? 0;
       const status = inv.balance <= 0 ? 'paid' : overdueDays > 0 ? 'overdue' : 'due';
-      return { ...inv, group: groupOf(inv.party), overdueDays, status };
+      // `paid` is what the bill has lost since it was raised (always right); `payments` itemises it as far as the
+      // vouchers go, and `earlier` is the rest (paid before the history TallyPrime is asked for, or adjusted there).
+      // A bill older than that history only knows what is still owed, so it shows no payments.
+      const known = !inv.older;
+      const list = known ? (payments.get(inv.number) ?? []) : [];
+      const paid = known ? Math.max(0, round2(inv.amount - inv.balance)) : 0;
+      const earlier = Math.max(0, round2(paid - sum(list, (p) => p.amount)));
+      const { older, ...rest } = inv;
+      return { ...rest, group: groupOf(inv.party), overdueDays, status, paid, payments: list, earlier, waiting: waiting.get(inv.number) ?? 0 };
     })
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.number.localeCompare(a.number));
 

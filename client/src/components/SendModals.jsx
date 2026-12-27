@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FileText, Loader2, Mail, Pencil, Phone, Printer, Sun, Trash2, X } from 'lucide-react';
+import { Banknote, FileText, Loader2, Mail, Pencil, Phone, Printer, Sun, Trash2, X } from 'lucide-react';
 import {
   amountInWords,
   formatMoney2,
   formatPhone,
   getCustomerProfile,
   getInvoiceDetail,
+  navigate,
   saveCustomerProfile,
   sendReminder,
   tallyOutcome,
@@ -15,6 +16,7 @@ import {
   whatsappWebUrl,
 } from '../lib.js';
 import AdvancedSettings from './AdvancedSettings.jsx';
+import { useAuth } from '../auth.jsx';
 import '../modals.css';
 
 // ------------------------------------------------------------------ shell
@@ -606,6 +608,7 @@ const dmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(
 const dMonY = (iso) => (iso ? `${String(Number(iso.slice(8, 10))).padStart(2, '0')}-${MON[Number(iso.slice(5, 7)) - 1]}-${iso.slice(0, 4)}` : '');
 
 export function InvoiceViewer({ invoices, initial, onClose }) {
+  const { can } = useAuth();
   const [current, setCurrent] = useState(initial);
   const [details, setDetails] = useState({});
   const listRef = useRef(null);
@@ -627,6 +630,13 @@ export function InvoiceViewer({ invoices, initial, onClose }) {
 
   const entry = details[current];
   const list = invoices.some((i) => i.number === initial) ? invoices : [];
+  const owing = entry?.data?.invoice?.balance > 0 ? entry.data.invoice : null;
+
+  /** Opens the receipt screen with this customer and invoice already chosen: one more instalment. */
+  function recordPayment() {
+    onClose();
+    navigate(`entries/receipts?party=${encodeURIComponent(owing.party)}&invoice=${encodeURIComponent(owing.number)}`);
+  }
 
   return (
     <Modal onClose={onClose} labelledBy="viewer-title" className="viewer-modal">
@@ -654,6 +664,11 @@ export function InvoiceViewer({ invoices, initial, onClose }) {
             <span id="viewer-title" className="sr-only">
               Invoice {current}
             </span>
+            {owing && can('create.receipts') && (
+              <button type="button" className="btn-cancel small" onClick={recordPayment} title="Record a payment received against this invoice">
+                <Banknote size={14} /> Record payment
+              </button>
+            )}
             <button type="button" className="btn-cancel small" onClick={() => window.print()} disabled={!entry?.data}>
               <Printer size={14} /> Print
             </button>
@@ -960,6 +975,8 @@ function TaxInvoice({ data }) {
         Tax Amount (in words) : <b>{amountInWords(taxTotal)}</b>
       </div>
 
+      <PaymentsReceived invoice={invoice} asOf={data.asOf} />
+
       <div className="ti-foot">
         <div className="declaration">
           <u>Declaration</u>
@@ -977,6 +994,74 @@ function TaxInvoice({ data }) {
       </div>
       <p className="computer-generated">This is a Computer Generated Invoice</p>
     </article>
+  );
+}
+
+/** The local date of an ISO time, as dd/mm/yyyy. */
+function dmyOf(iso) {
+  const d = iso ? new Date(iso) : new Date();
+  return dmy(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+}
+
+/**
+ * The instalments paid against this invoice so far, and what is still owed. It is part of the document, so every
+ * copy printed or sent shows the latest balance. Nothing is shown while nothing has been paid.
+ */
+function PaymentsReceived({ invoice, asOf }) {
+  if (!invoice || !(invoice.paid > 0)) return null;
+  const owing = invoice.balance > 0;
+  return (
+    <div className="ti-pay">
+      <b>Payments received</b>
+      <table>
+        <colgroup>
+          <col style={{ width: '16%' }} />
+          <col style={{ width: '38%' }} />
+          <col style={{ width: '26%' }} />
+          <col style={{ width: '20%' }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Against</th>
+            <th>Mode</th>
+            <th className="r">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {invoice.payments.map((p, i) => (
+            <tr key={`${p.number}-${i}`}>
+              <td>{dmy(p.date)}</td>
+              <td>
+                {p.kind} {p.number}
+              </td>
+              <td>{p.mode}</td>
+              <td className="r">{formatMoney2(p.amount)}</td>
+            </tr>
+          ))}
+          {invoice.earlier > 0 && (
+            <tr>
+              <td />
+              <td>Received earlier</td>
+              <td />
+              <td className="r">{formatMoney2(invoice.earlier)}</td>
+            </tr>
+          )}
+          <tr className="sum">
+            <td colSpan={3} className="r">
+              Total received
+            </td>
+            <td className="r">{formatMoney2(invoice.paid)}</td>
+          </tr>
+          <tr className="sum due">
+            <td colSpan={3} className="r">
+              {owing ? 'Balance due' : 'Paid in full'} as on {dmyOf(asOf)}
+            </td>
+            <td className="r">₹ {formatMoney2(Math.max(0, invoice.balance))}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 

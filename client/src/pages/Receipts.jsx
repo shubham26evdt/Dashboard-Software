@@ -99,16 +99,16 @@ export default function Receipts({ params }) {
             <thead>
               <tr>
                 <SortTh label={<>PAYMENT<br />NUMBER</>} sortKey="number" sort={sort} onSort={setSort} />
-                <th>INVOICE NUMBER</th>
-                <SortTh label="DATE" sortKey="date" sort={sort} onSort={setSort} />
-                <th>CUSTOMER NAME</th>
+                <th>Invoice number</th>
+                <SortTh label="Date" sortKey="date" sort={sort} onSort={setSort} />
+                <th>Customer name</th>
                 <th>
                   PAYMENT
                   <br />
                   MODE
                 </th>
-                <SortTh label="AMOUNT" sortKey="amount" sort={sort} onSort={setSort} />
-                <th>SEND RECEIPT</th>
+                <SortTh label="Amount" sortKey="amount" sort={sort} onSort={setSort} />
+                <th>Send receipt</th>
               </tr>
             </thead>
             <tbody>

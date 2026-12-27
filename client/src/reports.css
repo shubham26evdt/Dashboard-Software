@@ -34,7 +34,7 @@
 
 .rp-title {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .rp-search {
@@ -47,12 +47,12 @@
   border: 1px solid var(--border);
   border-radius: 11px;
   background: var(--card);
-  color: var(--brand-indigo);
+  color: var(--brand-500);
 }
 
 .rp-search:focus-within {
-  border-color: var(--brand-indigo);
-  box-shadow: 0 0 0 3px var(--brand-indigo-soft);
+  border-color: var(--brand-500);
+  box-shadow: 0 0 0 3px var(--brand-50);
 }
 
 .rp-search input {
@@ -96,9 +96,7 @@
   margin: 0 0 11px 11px;
   color: var(--muted);
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-weight: 700;
 }
 
 .rp-cat {
@@ -124,8 +122,8 @@
 }
 
 .rp-cat.on {
-  background: var(--brand-indigo-soft);
-  color: var(--brand-indigo);
+  background: var(--brand-50);
+  color: var(--brand-500);
   font-weight: 700;
 }
 
@@ -139,12 +137,12 @@
   background: var(--divider);
   color: var(--muted);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .rp-cat.on .rp-count {
   background: #fff;
-  color: var(--brand-indigo);
+  color: var(--brand-500);
 }
 
 .rp-month {
@@ -171,7 +169,7 @@
   margin: 3px 0 0;
   color: var(--ink);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
@@ -206,9 +204,7 @@
   margin: 0;
   color: var(--ink);
   font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -238,8 +234,8 @@
 }
 
 .rp-report:hover {
-  border-color: var(--brand-indigo-line);
-  box-shadow: 0 10px 28px rgba(7, 13, 75, 0.1);
+  border-color: var(--brand-200);
+  box-shadow: 0 10px 28px rgba(1, 36, 43, 0.1);
 }
 
 .rp-icon {
@@ -249,8 +245,8 @@
   height: 45px;
   flex-shrink: 0;
   border-radius: 13px;
-  background: var(--brand-indigo-soft);
-  color: var(--brand-indigo);
+  background: var(--brand-50);
+  color: var(--brand-500);
 }
 
 .rp-text {
@@ -262,7 +258,7 @@
   margin: 0 0 5px;
   color: var(--ink);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
@@ -287,14 +283,12 @@
   color: var(--muted);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .rp-stat strong {
   color: var(--ink);
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .rp-view {
@@ -304,7 +298,7 @@
   border: 0;
   border-radius: 6.5px;
   background: none;
-  color: var(--brand-indigo);
+  color: var(--brand-500);
   font-size: 13px;
   font-weight: 700;
   text-align: right;

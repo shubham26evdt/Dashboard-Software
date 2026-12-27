@@ -1,8 +1,8 @@
 /* Users and permissions, after the reference screens: blue table headings, green for what is allowed. */
 
 .team-page {
-  --team-head: #2b3a94;
-  --team-blue: #1890ff;
+  --team-head: #014f5c;
+  --team-blue: var(--brand-500);
   --team-green: #c9f2de;
   /* the pager's colours */
   --cc-navy: var(--team-head);
@@ -23,7 +23,7 @@
   height: 38px;
   padding: 0 20px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 8px;
   background: var(--team-blue);
   color: #fff;
   font: inherit;
@@ -37,8 +37,8 @@
 }
 
 .team-btn:disabled {
-  background: #e7e9ef;
-  color: #a3a8bd;
+  background: #e7eaea;
+  color: #a0acae;
   cursor: default;
 }
 
@@ -113,9 +113,8 @@
   background: var(--team-head);
   color: #fff;
   font-size: 11.5px;
-  font-weight: 800;
+  font-weight: 700;
   text-align: left;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -203,7 +202,7 @@
   gap: 4px;
   padding: 4px 6px 4px 9px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--surface-2);
 }
 
@@ -361,7 +360,7 @@
   top: 0;
   z-index: 2;
   padding: 16px 10px 10px;
-  background: #eef5ff;
+  background: #f0f6f7;
   color: var(--ink);
   font-size: 12.5px;
   text-align: left;
@@ -401,7 +400,7 @@
   width: 36px;
   height: 20px;
   border-radius: 999px;
-  background: #c4c8da;
+  background: #c2cbcd;
 }
 
 .team-switch i::after {
@@ -417,7 +416,7 @@
 }
 
 .team-switch[aria-checked='true'] i {
-  background: #48aef2;
+  background: #66b2c2;
 }
 
 .team-switch[aria-checked='true'] i::after {
@@ -467,7 +466,7 @@
 
 .team-matrix td select option {
   background: #fff;
-  color: #0b1040;
+  color: #01242b;
 }
 
 /* ---- Add / Edit Group */
@@ -481,7 +480,7 @@
 
 .group-modal .auth-field.required > span:first-child::before {
   content: '* ';
-  color: #e5383b;
+  color: #c62f2f;
 }
 
 .group-modal select,

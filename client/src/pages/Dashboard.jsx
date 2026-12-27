@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
-  ArrowRight,
+  BellRing,
+  ChevronRight,
   CreditCard,
   Download,
   FileText,
@@ -12,8 +13,11 @@ import {
   WifiOff,
 } from 'lucide-react';
 import PromoCarousel from '../components/PromoCarousel.jsx';
+import { SCENE_KEY, Stack, bundleSize, unitText } from '../components/MoneyScene.jsx';
+import { useAuth } from '../auth.jsx';
 import Fab from '../components/Fab.jsx';
 import DashboardInsights from './DashboardInsights.jsx';
+import '../dashboard.css';
 import { formatINR, getDashboard, navigate, timeAgo, triggerSync, useLiveData, useNow } from '../lib.js';
 
 const KPI_ICONS = { download: Download, 'credit-card': CreditCard, landmark: Landmark, 'file-text': FileText };
@@ -31,107 +35,198 @@ export default function Dashboard({ status }) {
 
   const live = status ?? data.status;
   return (
+    <>
+    {data.netWorking && <MoneyPicture net={data.netWorking} insights={data.insights} />}
     <div className="page dashboard">
       {live && !live.connected && <OfflineBanner status={live} />}
-      <PromoCarousel />
-
-      <section className={`overview${data.netWorking ? '' : ' no-net'}`} aria-label="Overview">
-        {data.netWorking && <NetWorkingCard net={data.netWorking} />}
-        {data.kpis.map((kpi) => (
-          <KpiCard key={kpi.key} kpi={kpi} />
-        ))}
-        {data.highlights.length > 0 && (
-          <div className="panel highlights">
-            <h3>Today's highlights</h3>
-            <ul>
-              {data.highlights.map((h) => (
-                <li key={h.text}>
-                  <span className={`bullet tone-${h.tone}`} />
-                  {h.text}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {data.netWorking && (
-        <div className="panel alerts">
-          <h3>
-            <TriangleAlert size={16} strokeWidth={2.4} /> Important alerts
-          </h3>
-          {data.alerts.length ? (
-            <ul>
-              {data.alerts.map((a) => (
-                <li key={a}>
-                  <span className="bullet tone-red" />
-                  {a}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Nothing needs your attention right now.</p>
-          )}
-        </div>
-        )}
-      </section>
-
-      {data.priorities.length > 0 && (
-        <section className="priorities" aria-label="Today's priorities">
-          <div className="section-head">
-            <h2>Today's priorities</h2>
-            <span className="soft-pill">{data.priorities.length} action items</span>
-          </div>
-          <div className="priority-grid">
-            {data.priorities.map((p) => (
-              <PriorityCard key={p.key} item={p} />
+      {!data.netWorking && (
+        data.kpis.length > 0 && (
+          <section className="overview no-net" aria-label="Overview">
+            {data.kpis.map((kpi) => (
+              <KpiCard key={kpi.key} kpi={kpi} />
             ))}
-          </div>
-        </section>
+          </section>
+        )
       )}
 
-      {data.insights && <DashboardInsights data={data.insights} />}
+      <div className="today">
+        {data.priorities.length > 0 && <TodoList items={data.priorities} />}
+        {(data.alerts.length > 0 || data.highlights.length > 0) && <Notes alerts={data.alerts} highlights={data.highlights} />}
+      </div>
+
+      {data.insights && <DashboardInsights data={data.netWorking ? { ...data.insights, intelligence: null } : data.insights} />}
+
+      <PromoCarousel />
 
       <Fab />
     </div>
+    </>
   );
 }
 
-function NetWorkingCard({ net }) {
-  const up = net.momPct >= 0;
+/** What is owed to you, what you owe and what you hold: three stacks of money at one scale, coloured by how late it is. */
+function MoneyPicture({ net, insights }) {
+  const { can } = useAuth();
+  const rec = insights?.receivables;
+  const pay = insights?.payables;
+  const stock = insights?.intelligence?.inventory;
+  const sum = (list) => list.reduce((s, x) => s + x.amount, 0);
+  const ages = rec?.ageing?.[15];
+  const due = (key) => pay?.timeline?.find((t) => t.key === key)?.amount ?? 0;
+  const lateIn = net.receivables * (net.overduePct / 100);
+  const stacks = [
+    {
+      key: 'in',
+      name: 'To collect',
+      total: net.receivables,
+      to: 'collection',
+      late: lateIn,
+      // from the bottom up: what has been lying there longest is at the bottom
+      parts: ages
+        ? [
+            { tone: 'old', amount: ages.at(-1).amount },
+            { tone: 'late', amount: sum(ages.slice(0, -1)) },
+            { tone: 'fresh', amount: rec.notOverdue },
+          ]
+        : [
+            { tone: 'late', amount: lateIn },
+            { tone: 'fresh', amount: net.receivables - lateIn },
+          ],
+    },
+    {
+      key: 'out',
+      name: 'To pay',
+      total: net.payables,
+      to: 'purchases/payables',
+      late: due('overdue'),
+      parts: pay?.timeline
+        ? [
+            { tone: 'late', amount: due('overdue') },
+            { tone: 'soon', amount: due('week') + due('month') },
+            { tone: 'fresh', amount: due('later') },
+          ]
+        : [{ tone: 'fresh', amount: net.payables }],
+    },
+    { key: 'bank', name: 'Cash and bank', total: net.cashAndBank, to: 'cash-bank', late: 0, parts: [{ tone: 'fresh', amount: net.cashAndBank }] },
+  ];
+  const unit = bundleSize(Math.max(...stacks.map((s) => s.total)));
+  const shown = new Set(stacks.flatMap((s) => s.parts.filter((p) => p.amount > 0).map((p) => p.tone)));
+  const late = Math.round(net.overduePct);
+  const lateText = late >= 100 ? 'all of it is overdue' : late > 0 ? `${late}% of it is overdue` : 'none of it is overdue';
   return (
-    <article className="net-card">
-      <span className="net-circle" aria-hidden="true" />
-      <div className="net-label">
-        NET WORKING POSITION
-        <span className="net-info" title="Receivables minus payables, from your Tally bills outstanding.">
-          <Info size={13} />
-        </span>
-      </div>
-      <div className="net-amount">{formatINR(net.amount)}</div>
-      <div className="net-pill-row">
-        <span className="mint-pill">
-          {up ? '▲' : '▼'} {Math.abs(net.momPct).toFixed(2)}% MoM
-        </span>
-        <span className="net-compare">{net.comparison}</span>
-      </div>
-      <p className="net-copy">
-        {net.headline}
-        {net.overduePct > 0 ? ` — but ${net.overduePct.toFixed(2)}% of it is overdue.` : '.'}
-      </p>
-      <div className="net-tiles">
-        <div className="net-tile">
-          <span>Receivables</span>
-          <strong>{formatINR(net.receivables)}</strong>
+    <section className="money" aria-label="Money position">
+      <Water />
+      <div className="money-in">
+        <div className="money-say">
+          <h1>
+            {net.receivables > 0 ? `${formatINR(net.receivables)} is owed to you, and ${lateText}` : 'No customer owes you money right now'}
+          </h1>
+          <p>
+            After what you owe, your net working position is {formatINR(net.amount)}.
+            {stock ? ` Stock on hand is ${formatINR(stock.value)}.` : ''}
+            {stock?.review && (
+              <>
+                {' '}
+                <a href="#/stock">Review negative stock</a>
+              </>
+            )}
+          </p>
+          <div className="money-do">
+            {can('crm.collection') && (
+              <button type="button" className="key-go" onClick={() => navigate('collection')}>
+                <BellRing size={18} aria-hidden="true" /> Collect payments
+              </button>
+            )}
+            {can('create.receipts') && (
+              <button type="button" className="key-glass" onClick={() => navigate('entries/receipts')}>
+                <Download size={18} aria-hidden="true" /> Record a receipt
+              </button>
+            )}
+          </div>
+          <ul className="money-key">
+            {SCENE_KEY.filter((k) => shown.has(k.tone)).map((k) => (
+              <li key={k.tone}>
+                <i style={{ background: k.color }} />
+                {k.label}
+              </li>
+            ))}
+            {shown.size > 0 && <li>One bundle is {unitText(unit)}</li>}
+          </ul>
         </div>
-        <div className="net-tile">
-          <span>Payables</span>
-          <strong>{formatINR(net.payables)}</strong>
+        <div className="money-stacks">
+          {stacks.map((s) => (
+            <a key={s.key} href={`#/${s.to}`}>
+              <Stack parts={s.parts} unit={unit} />
+              <span className="xw">{s.name}</span>
+              <strong className="xw">{formatINR(s.total)}</strong>
+              {s.late > 0 ? <em>{formatINR(s.late)} overdue</em> : <small>{s.key === 'bank' ? 'In hand' : 'Nothing overdue'}</small>}
+            </a>
+          ))}
         </div>
-        <a className="net-tile net-link" href="#/cash-bank" title="See each cash and bank account">
-          <span>Cash &amp; Bank</span>
-          <strong>{formatINR(net.cashAndBank)}</strong>
-        </a>
       </div>
-    </article>
+    </section>
+  );
+}
+
+/** The layered water and contour lines behind the picture. */
+function Water() {
+  return (
+    <svg className="money-water" viewBox="0 0 1440 480" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 130C220 40 420 220 700 120S1180 20 1440 110V480H0Z" fill="#0f4e5c" />
+      <path d="M0 270C260 190 470 330 760 230S1230 170 1440 235V480H0Z" fill="#125a6a" />
+      <path d="M0 390C240 340 520 440 820 360S1260 330 1440 365V480H0Z" fill="#186b7e" />
+      {['M0 130C220 40 420 220 700 120S1180 20 1440 110', 'M0 200C240 110 440 270 730 170S1200 90 1440 170', 'M0 270C260 190 470 330 760 230S1230 170 1440 235', 'M0 390C240 340 520 440 820 360S1260 330 1440 365'].map((d) => (
+        <path key={d} d={d} fill="none" stroke="#fff" strokeOpacity="0.17" vectorEffect="non-scaling-stroke" />
+      ))}
+    </svg>
+  );
+}
+
+/** Today's work as one list, what needs doing first. */
+function TodoList({ items }) {
+  const sorted = [...items].sort((a, b) => (b.value > 0) - (a.value > 0));
+  return (
+    <section className="todo" aria-labelledby="todo-title">
+      <h2 id="todo-title">To do today</h2>
+      <ul>
+        {sorted.map((item) => (
+          <li key={item.key}>
+            <button type="button" className={item.value ? '' : 'nil'} onClick={() => navigate(item.href)}>
+              <strong>{item.value.toLocaleString('en-IN')}</strong>
+              <span className="todo-name">
+                {item.title}
+                <small>{item.unit}</small>
+              </span>
+              <span className="todo-go">
+                {item.action} <ChevronRight size={15} aria-hidden="true" />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Notes({ alerts, highlights }) {
+  return (
+    <section className="notes" aria-labelledby="notes-title">
+      <h2 id="notes-title">Needs your attention</h2>
+      <ul>
+        {alerts.map((a) => (
+          <li className="bad" key={a}>
+            <TriangleAlert size={16} aria-label="Alert" />
+            {a}
+          </li>
+        ))}
+        {highlights.map((h) => (
+          <li key={h.text}>
+            <Info size={16} aria-label="Note" />
+            {h.text}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -144,13 +239,13 @@ function KpiCard({ kpi }) {
   const body = (
     <>
       <div className="kpi-top">
-        <span className={`kpi-icon tone-${kpi.tone}`}>
-          <Icon size={16} strokeWidth={2.3} />
+        <span className="kpi-icon">
+          <Icon size={17} strokeWidth={2} />
         </span>
-        <span className={`badge tone-${kpi.badge.tone}`}>{kpi.badge.text}</span>
+        <span className="kpi-label">{kpi.label}</span>
       </div>
       <div className="kpi-value">{kpi.format === 'inr' ? formatINR(kpi.value) : kpi.value.toLocaleString('en-IN')}</div>
-      <div className="kpi-label">{kpi.label}</div>
+      <span className={`badge tone-${kpi.badge.tone}`}>{kpi.badge.text}</span>
     </>
   );
   return link ? (
@@ -159,24 +254,6 @@ function KpiCard({ kpi }) {
     </a>
   ) : (
     <article className="kpi-card">{body}</article>
-  );
-}
-
-function PriorityCard({ item }) {
-  return (
-    <article className="priority-card">
-      <div className="p-title">
-        <span className={`p-dot tone-${item.dot}`} />
-        {item.title}
-      </div>
-      <div className={`p-value${item.valueTone ? ` tone-${item.valueTone}` : ''}`}>
-        {item.value.toLocaleString('en-IN')}
-        <span className="p-unit">{item.unit}</span>
-      </div>
-      <button type="button" className="soft-btn" onClick={() => navigate(item.href)}>
-        {item.action} <ArrowRight size={14} strokeWidth={2.4} />
-      </button>
-    </article>
   );
 }
 

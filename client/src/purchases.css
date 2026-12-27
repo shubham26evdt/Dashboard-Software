@@ -1,18 +1,18 @@
 /* -------------------------------------------- Purchases: Payables, Bills, Payments, Debit notes */
 
 .pay-page {
-  --pay-navy: #111c46;
-  --sl-navy: #2c3a91;
-  --sl-line: #e3e5ec;
+  --pay-navy: var(--brand-500);
+  --sl-navy: var(--brand-500);
+  --sl-line: #e2e6e7;
   padding-top: 18px;
-  color: #3a3f55;
+  color: #374345;
 }
 
 .pay-title {
-  margin: 26px 0 22px;
-  color: #0e1330;
-  font-size: 38px;
-  font-weight: 800;
+  margin: 8px 0 18px;
+  color: #092329;
+  font-size: 26px;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
@@ -26,49 +26,39 @@
 
 .pay-stat {
   padding: 22px 26px 20px;
-  border-top: 4px solid var(--tone);
-  border-radius: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: #fff;
   box-shadow: var(--shadow);
 }
 
-.pay-stat.blue {
-  --tone: #3f5af0;
-}
-
-.pay-stat.green {
-  --tone: #25a55f;
-}
-
-.pay-stat.amber {
-  --tone: #f0a81c;
+.pay-stat.amber strong {
+  color: var(--red) !important;
 }
 
 .pay-stat-label {
-  color: #6b7390;
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: #5a7177;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .pay-stat strong {
   display: block;
   margin: 9px 0 7px;
-  color: #0e1330;
-  font-size: 34px;
-  font-weight: 800;
+  color: #092329;
+  font-size: 28px;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .pay-stat small {
-  color: #8a91a6;
+  color: #5f7378;
   font-size: 14.5px;
   font-weight: 500;
 }
 
 .pay-stat small a {
-  color: #3f5af0;
+  color: var(--brand-500);
   font-weight: 600;
   text-decoration: none;
 }
@@ -80,7 +70,7 @@
 .pay-help {
   display: inline-flex;
   vertical-align: -3px;
-  color: #8a91a6;
+  color: #5f7378;
   cursor: help;
 }
 
@@ -117,9 +107,9 @@
 
 .pay-vendors-head h2 {
   margin: 0;
-  color: #0e1330;
+  color: #092329;
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .pay-tools {
@@ -149,7 +139,7 @@
 
 .bl-count {
   min-width: 52px;
-  color: #3a4058;
+  color: #364548;
   font-size: 14px;
   font-weight: 600;
 }
@@ -160,10 +150,10 @@
   gap: 9px;
   height: 42px;
   padding: 0 18px;
-  border: 1px solid #e1e4ef;
+  border: 1px solid #e0e6e7;
   border-radius: 999px;
   background: #fff;
-  color: #1b2250;
+  color: #012e36;
   font: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -177,13 +167,13 @@
   height: 22px;
   padding: 0 7px;
   border-radius: 999px;
-  background: #eef0f6;
-  color: #6b7390;
+  background: #eef1f1;
+  color: #5a7177;
   font-size: 12.5px;
 }
 
 .bl-pill:hover:not(.on) {
-  background: #f5f6fc;
+  background: #f4f7f7;
 }
 
 .bl-pill.on {
@@ -212,14 +202,14 @@
   height: 42px;
   min-width: 230px;
   padding: 0 12px;
-  border: 1px solid #e1e4ef;
+  border: 1px solid #e0e6e7;
   border-radius: 8px;
   background: #fff;
-  color: #8a91a6;
+  color: #5f7378;
 }
 
 .bl-search:focus-within {
-  border-color: #6b7bd8;
+  border-color: #4091a1;
 }
 
 .bl-search input {
@@ -228,14 +218,14 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #1b1f2e;
+  color: #192224;
   font: inherit;
   font-size: 14px;
 }
 
 .bl-tools .date-range {
   height: 42px;
-  border-color: #e1e4ef;
+  border-color: #e0e6e7;
   border-radius: 8px;
 }
 
@@ -245,10 +235,10 @@
   gap: 8px;
   height: 42px;
   padding: 0 18px;
-  border: 1px solid #e1e4ef;
+  border: 1px solid #e0e6e7;
   border-radius: 8px;
   background: #fff;
-  color: #11172e;
+  color: #142225;
   font: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -256,11 +246,11 @@
 }
 
 .bl-btn:hover:not(:disabled) {
-  background: #f5f6fc;
+  background: #f4f7f7;
 }
 
 .bl-btn:disabled {
-  color: #a8adbd;
+  color: #a7b0b2;
   cursor: not-allowed;
 }
 
@@ -282,7 +272,7 @@
 
 .bl-table thead th {
   padding: 20px 22px;
-  background: var(--pay-navy);
+  background: var(--th-bg);
   font-size: 13px;
   letter-spacing: 0.01em;
 }
@@ -294,20 +284,20 @@
 
 .bl-table .bl-bill strong {
   display: block;
-  color: #1b1f2e;
+  color: #192224;
   font-size: 15.5px;
 }
 
 .bl-table .bl-bill small {
   display: block;
   margin-top: 5px;
-  color: #6b7390;
+  color: #5a7177;
   font-size: 13px;
 }
 
 .bl-table .bl-balance {
-  font-weight: 800;
-  color: #1b1f2e;
+  font-weight: 700;
+  color: #192224;
 }
 
 .bl-status {
@@ -320,7 +310,7 @@
 
 .bl-status.paid {
   background: #def5ec;
-  color: #0e8a68;
+  color: #18794e;
 }
 
 .bl-status.overdue {
@@ -336,7 +326,7 @@
 .bl-note {
   display: block;
   margin-top: 4px;
-  color: #8a91a6;
+  color: #5f7378;
   font-size: 12px;
   font-weight: 500;
 }
@@ -356,7 +346,7 @@
 }
 
 .pd-field > span:first-child {
-  color: #11172e;
+  color: #142225;
   font-size: 14px;
   font-weight: 500;
 }
@@ -371,14 +361,14 @@
   gap: 8px;
   height: 50px;
   padding: 0 14px;
-  border: 1px solid #d9dbe3;
+  border: 1px solid #d8dcdd;
   border-radius: 4px;
   background: #fff;
-  color: #1a1f45;
+  color: #05282f;
 }
 
 .pd-input:focus-within {
-  border-color: #6b7bd8;
+  border-color: #4091a1;
 }
 
 .pd-input input {
@@ -400,7 +390,7 @@
 
 .pd-top .date-range input {
   font-size: 16px;
-  color: #3a3f55;
+  color: #374345;
 }
 
 .pd-top .export-excel {
@@ -422,7 +412,7 @@
   border: 0;
   border-radius: 3px;
   background: #fff;
-  color: #2c3a91;
+  color: #014f5c;
   font: inherit;
   font-size: 20px;
   font-weight: 500;
@@ -430,20 +420,20 @@
 }
 
 .pd-tabs button.on {
-  background: #2c3a91;
+  background: #014f5c;
   color: #fff;
 }
 
 .pd-help {
   display: inline-flex;
   margin-right: 14px;
-  color: #5b6075;
+  color: #586466;
   cursor: help;
 }
 
 .pd-table thead th {
   padding: 20px 11px;
-  background: #17235f;
+  background: var(--th-bg);
   font-size: 13px;
 }
 
@@ -460,7 +450,7 @@
 .pd-table td.pd-empty {
   padding: 26px;
   background: #fff;
-  color: #1b1f2e;
+  color: #192224;
   font-size: 17px;
   text-align: center;
 }
@@ -482,14 +472,14 @@
   flex: 0 1 438px;
   height: 46px;
   padding: 0 14px;
-  border: 1px solid #d9dbe3;
+  border: 1px solid #d8dcdd;
   border-radius: 12px;
   background: #fff;
-  color: #1a1f45;
+  color: #05282f;
 }
 
 .dn-search:focus-within {
-  border-color: #6b7bd8;
+  border-color: #4091a1;
 }
 
 .dn-search input {
@@ -505,7 +495,7 @@
 .dn-band {
   padding: 19px 18px 16px;
   background: #fff;
-  color: #3a3f55;
+  color: #374345;
   font-size: 14px;
 }
 

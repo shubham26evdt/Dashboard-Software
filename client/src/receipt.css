@@ -5,7 +5,7 @@
   grid-template-columns: minmax(0, 586px) minmax(0, 1fr);
   column-gap: clamp(32px, 11vw, 250px);
   align-items: start;
-  color: #2b2f3a;
+  color: #2b3132;
 }
 
 .rc h1,
@@ -43,7 +43,7 @@
 .rc textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #d6d9e3;
+  border: 1px solid #d5dbdc;
   border-radius: 6px;
   background: #fff;
   color: inherit;
@@ -67,7 +67,7 @@
 .rc textarea:focus,
 .rc-combo.open input {
   border-color: var(--focus);
-  box-shadow: 0 0 0 2px rgba(75, 87, 214, 0.18);
+  box-shadow: 0 0 0 2px rgba(6, 118, 136, 0.18);
 }
 
 .rc input.bad,
@@ -104,7 +104,7 @@
   top: 12px;
   right: 14px;
   pointer-events: none;
-  color: #5f6470;
+  color: #5f6667;
 }
 
 .rc-combo ul {
@@ -130,7 +130,7 @@
 }
 
 .rc-combo li.active {
-  background: var(--blue-soft);
+  background: var(--brand-50);
 }
 
 .rc-combo li[aria-selected='true'] {
@@ -170,7 +170,7 @@
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: #b9bcc6;
+  background: #b8bebf;
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -187,7 +187,7 @@
 }
 
 .rc-toggle button.on {
-  background: #3b6cf4;
+  background: var(--brand-500);
 }
 
 .rc-toggle button.on span {
@@ -221,7 +221,7 @@
   gap: 7px;
   height: 40px;
   padding: 0 19px;
-  border: 1px solid #d6d9e3;
+  border: 1px solid #d5dbdc;
   border-radius: 6px;
   font: inherit;
   font-size: 16px;
@@ -234,14 +234,14 @@
 }
 
 .rc-actions .rc-submit {
-  border-color: #3b6cf4;
-  background: #3b6cf4;
+  border-color: var(--brand-500);
+  background: var(--brand-500);
   color: #fff;
 }
 
 .rc-actions .rc-submit:hover {
-  border-color: #2a5ae0;
-  background: #2a5ae0;
+  border-color: #037688;
+  background: #037688;
 }
 
 .rc-actions .rc-submit:disabled {
@@ -264,7 +264,7 @@
   padding: 4px 0;
   border: 0;
   background: none;
-  color: var(--brand-navy);
+  color: var(--brand-900);
   font: inherit;
   font-size: 16px;
   cursor: pointer;
@@ -275,7 +275,7 @@
   padding: 0 22px;
   font-size: 16px;
   font-weight: 700;
-  color: #4b5163;
+  color: #4a5456;
 }
 
 .rc-table {
@@ -316,7 +316,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--brand-navy);
+  color: var(--brand-900);
   font: inherit;
   text-decoration: underline dotted;
   cursor: pointer;
@@ -353,4 +353,14 @@
     margin-bottom: 12px;
     min-height: 0;
   }
+}
+
+.rc-hint {
+  margin: -4px 0 14px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #edf4f5;
+  color: #014f5c;
+  font-size: 13px;
+  line-height: 1.45;
 }

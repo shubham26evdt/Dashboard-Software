@@ -5,7 +5,7 @@
 }
 
 .date-range.open {
-  border-color: #3d8ee8;
+  border-color: var(--brand-500);
 }
 
 .date-clear {
@@ -17,13 +17,13 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #c9ccd6;
+  background: #c8cecf;
   color: #fff;
   cursor: pointer;
 }
 
 .date-clear:hover {
-  background: #9ca1b2;
+  background: #9ba4a6;
 }
 
 .dr-panel {
@@ -31,11 +31,11 @@
   z-index: 90;
   width: 696px;
   max-width: calc(100vw - 12px);
-  border: 1px solid #e6e8ee;
-  border-radius: 4px;
+  border: 1px solid #e6e9e9;
+  border-radius: 8px;
   background: #fff;
-  box-shadow: 0 6px 18px rgba(20, 24, 46, 0.16);
-  color: #2b2f3a;
+  box-shadow: 0 6px 18px rgba(20, 34, 37, 0.16);
+  color: #2b3132;
   font-family: inherit;
 }
 
@@ -45,7 +45,7 @@
   align-items: center;
   height: 43px;
   padding: 0 13px;
-  border-bottom: 1px solid #eef0f4;
+  border-bottom: 1px solid #eef0f0;
 }
 
 .dr-top input {
@@ -54,7 +54,7 @@
   border: 0;
   outline: 0;
   background: none;
-  color: #2b2f3a;
+  color: #2b3132;
   font: inherit;
   font-size: 15px;
 }
@@ -64,12 +64,12 @@
 }
 
 .dr-top input::placeholder {
-  color: #c2c5cf;
+  color: #6c8084;
 }
 
 .dr-top .tilde {
   flex: 0 0 26px;
-  color: #8a8fa0;
+  color: #5f7378;
 }
 
 .dr-nav {
@@ -78,11 +78,11 @@
   grid-template-columns: 1fr 1fr;
   align-items: center;
   height: 50px;
-  border-bottom: 1px solid #eef0f4;
+  border-bottom: 1px solid #eef0f0;
 }
 
 .dr-nav b {
-  color: #1f2433;
+  color: #1e2729;
   font-size: 15px;
   font-weight: 700;
   text-align: center;
@@ -112,15 +112,15 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 8px;
   background: none;
-  color: #b9bcc8;
+  color: #6c8084;
   cursor: pointer;
 }
 
 .dr-arrows button:hover {
-  background: #f2f3f7;
-  color: #3a3f55;
+  background: #f2f4f4;
+  color: #374345;
 }
 
 .dr-months {
@@ -142,7 +142,7 @@
 .dr-week {
   align-items: center;
   height: 42px;
-  color: #3a3f55;
+  color: #374345;
   font-size: 15px;
   text-align: center;
 }
@@ -154,7 +154,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: #2b2f3a;
+  color: #2b3132;
   font: inherit;
   font-size: 15px;
   cursor: pointer;
@@ -166,34 +166,34 @@
   width: 28px;
   height: 28px;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: 8px;
 }
 
 .dr-day.out {
-  color: #c3c6d0;
+  color: #a3b0b3;
   cursor: default;
 }
 
 .dr-day:not(.out):hover span {
-  background: #f2f3f7;
+  background: #f2f4f4;
 }
 
 .dr-day.today span {
-  border-color: #1890ff;
-  color: #1890ff;
+  border-color: var(--brand-500);
+  color: var(--brand-500);
   font-weight: 600;
 }
 
 .dr-day.inside {
-  background: #e6f4ff;
+  background: #ebf4f6;
 }
 
 .dr-day.first {
-  background: linear-gradient(to right, transparent 50%, #e6f4ff 50%);
+  background: linear-gradient(to right, transparent 50%, #ebf4f6 50%);
 }
 
 .dr-day.last {
-  background: linear-gradient(to left, transparent 50%, #e6f4ff 50%);
+  background: linear-gradient(to left, transparent 50%, #ebf4f6 50%);
 }
 
 .dr-day.first.last {
@@ -202,8 +202,8 @@
 
 .dr-day.edge span,
 .dr-day.edge:hover span {
-  border-color: #1890ff;
-  background: #1890ff;
+  border-color: var(--brand-500);
+  background: var(--brand-500);
   color: #fff;
   font-weight: 600;
 }
@@ -213,7 +213,7 @@
 }
 
 .dr-day:focus-visible span {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #3f5af0;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--brand-500);
 }
 
 /* Narrow screens: one month. */

@@ -174,16 +174,16 @@ export function printPdf({ title, subtitle = '', head, rows, numeric = [] }) {
   const page =
     `<!doctype html><html><head><meta charset="utf-8"><title>${html(title)}</title><style>
       @page { size: A4 landscape; margin: 12mm; }
-      body { margin: 0; font: 12px/1.45 Arial, Helvetica, sans-serif; color: #151a2d; }
+      body { margin: 0; font: 12px/1.45 Arial, Helvetica, sans-serif; color: #152224; }
       h1 { margin: 0 0 2px; font-size: 18px; }
-      p { margin: 0 0 12px; color: #555b75; }
+      p { margin: 0 0 12px; color: #506063; }
       table { width: 100%; border-collapse: collapse; }
       thead { display: table-header-group; }
-      th { padding: 6px 8px; background: #2b3990; color: #fff; font-size: 11px; text-align: left; }
-      td { padding: 5px 8px; border-bottom: 1px solid #dfe2ee; }
+      th { padding: 6px 8px; background: #004d5a; color: #fff; font-size: 11px; text-align: left; }
+      td { padding: 5px 8px; border-bottom: 1px solid #dee4e5; }
       tr { page-break-inside: avoid; }
-      tr.sec td { padding-top: 12px; background: #eef0fb; border-bottom: 0; font-weight: 700; color: #232d93; }
-      tr.bold td { font-weight: 700; background: #f6f7fb; }
+      tr.sec td { padding-top: 12px; background: #ecf2f3; border-bottom: 0; font-weight: 700; color: #004753; }
+      tr.bold td { font-weight: 700; background: #f6f8f8; }
       .num { text-align: right; white-space: nowrap; }
     </style></head><body>
       <h1>${html(title)}</h1><p>${html(subtitle)}</p>

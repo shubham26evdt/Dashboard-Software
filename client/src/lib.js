@@ -54,6 +54,19 @@ export const sendReminder = (reminder) => api('/reminders', { method: 'POST', bo
 export const completeFollowUp = (id) => api(`/followups/${encodeURIComponent(id)}/done`, { method: 'POST' });
 export const getCollections = () => api('/collections');
 export const getInvoices = () => api('/invoices');
+/**
+ * What TallyPrime says about an invoice made in the dashboard: the payments received against it so far (its
+ * instalments) and what is still owed. `null` while TallyPrime does not have it (or this user may not see invoices),
+ * and the documents are then made as before, with the whole amount due.
+ */
+export async function getInvoicePayments(number) {
+  if (!number) return null;
+  const data = await getInvoices().catch(() => null);
+  const invoice = data?.invoices.find((i) => i.number === number);
+  if (!invoice) return null;
+  const { amount, paid, balance, payments, earlier } = invoice;
+  return { amount, paid, balance, payments, earlier, asOf: data.fetchedAt };
+}
 export const getLedgers = () => api('/ledgers');
 /** Each cash and bank account with its balance (needs the "Cash & Bank Balance" permission). */
 export const getCashBank = () => api('/cash-bank');

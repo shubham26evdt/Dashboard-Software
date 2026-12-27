@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Loader2, Pencil, Settings, Trash2, X } from 'lucide-react';
 import { amountInWords, computeInvoice } from '../../../server/shared/invoice.js';
-import { confirmDeleteEntry, createEntry, formatMoney2, getCompanyProfile, getEntryOptions, saveCompanyProfile, updateEntry, workspaceId } from '../lib.js';
+import { confirmDeleteEntry, createEntry, formatMoney2, getCompanyProfile, getEntryOptions, getInvoicePayments, saveCompanyProfile, updateEntry, workspaceId } from '../lib.js';
 import SearchSelect from '../components/SearchSelect.jsx';
 import { BusinessDetails } from './InvoiceFields.jsx';
 import { openInvoiceWindow, showInvoice } from './invoicePrint.js';
@@ -200,7 +200,8 @@ export default function InvoicePage({ entry, preset, onClose, onSaved, onChanged
       const channel = current ? undefined : preset?.channel;
       const saved = current ? await updateEntry(current.id, payload) : await createEntry('invoice', { ...payload, ...(channel ? { channel } : {}) });
       remember('ci.salesLedger', payload.details.salesLedger);
-      if (print) showInvoice(win, saved, business);
+      // An invoice that is already in TallyPrime may have been paid in part: the copy shows the instalments and the balance now.
+      if (print) showInvoice(win, saved, business, current ? await getInvoicePayments(saved.number) : null);
       if (saved.status === 'error') {
         // Saved, but TallyPrime refused it: stay here so the reason can be read and fixed.
         setCurrent(saved);

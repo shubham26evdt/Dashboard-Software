@@ -128,16 +128,22 @@ function savedApplied(entry) {
   return Object.fromEntries(refs.map((ref, i) => [ref, amounts[i] ?? '']));
 }
 
-export default function ReceiptForm({ entry, onCancel, onSaved, onChanged }) {
+/**
+ * `preset` = { party, invoice }: a payment being recorded against one invoice. The customer is chosen, the invoice
+ * is open with what it still owes, and the amount typed is put against it (up to what it owes) until the person
+ * edits the amounts applied by hand. A bill paid in instalments is just that, once per instalment.
+ */
+export default function ReceiptForm({ entry, preset, onCancel, onSaved, onChanged }) {
   const uid = useId();
   const id = (key) => `${uid}-${key}`;
   const [current, setCurrent] = useState(entry ?? null); // the saved receipt, once there is one
   const [options, setOptions] = useState(null);
   const [values, setValues] = useState(() => ({
-    party: entry?.party ?? '',
+    party: entry?.party ?? preset?.party ?? '',
     number: entry?.number ?? '',
-    // Receipts saved before this switch existed went in as regular vouchers.
-    regular: entry ? entry.details?.regular !== false : false,
+    // Receipts saved before this switch existed went in as regular vouchers. A payment recorded against an invoice
+    // starts as a regular one: an optional voucher would change no balance, which is not what recording it is for.
+    regular: entry ? entry.details?.regular !== false : Boolean(preset?.invoice),
     amount: entry ? String(entry.amount) : '0',
     date: entry?.date ?? isoToday(),
     mode: entry?.details?.mode ?? '',
@@ -145,6 +151,7 @@ export default function ReceiptForm({ entry, onCancel, onSaved, onChanged }) {
     narration: entry?.narration ?? '',
   }));
   const [applied, setApplied] = useState(() => savedApplied(entry));
+  const [auto, setAuto] = useState(entry ? null : (preset?.invoice ?? null)); // the invoice the amount follows
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -164,6 +171,7 @@ export default function ReceiptForm({ entry, onCancel, onSaved, onChanged }) {
   const set = (key) => (value) => setValues((v) => ({ ...v, [key]: value }));
   const chooseCustomer = (party) => {
     set('party')(party);
+    setAuto(null);
     setApplied(party === current?.party ? savedApplied(current) : {});
   };
 
@@ -176,6 +184,17 @@ export default function ReceiptForm({ entry, onCancel, onSaved, onChanged }) {
     const settled = Object.keys(mine).filter((ref) => !known.has(ref));
     return [...open, ...settled.map((ref) => ({ ref, pending: Number(mine[ref]) || 0 }))];
   }, [options, values.party, current]);
+
+  // Once the invoice's open amount is known, start the receipt at all of it: the person types what was actually received.
+  const primed = useRef(false);
+  useEffect(() => {
+    if (primed.current || !auto || !options) return;
+    primed.current = true;
+    const bill = invoices.find((b) => b.ref === auto);
+    if (!bill || !(bill.pending > 0)) return setAuto(null); // already paid, or not found: an ordinary receipt
+    setValues((v) => ({ ...v, amount: String(bill.pending) }));
+    setApplied({ [auto]: String(bill.pending) });
+  }, [auto, options, invoices]);
 
   const received = Number(values.amount) || 0;
   const totalApplied = round2(invoices.reduce((s, b) => s + (Number(applied[b.ref]) || 0), 0));
@@ -195,6 +214,7 @@ export default function ReceiptForm({ entry, onCancel, onSaved, onChanged }) {
 
   /** Puts as much of the invoice as the money allows against it (all of it while no amount is typed yet). */
   function applyInFull(bill) {
+    setAuto(null);
     const others = round2(totalApplied - (Number(applied[bill.ref]) || 0));
     const room = received > 0 ? Math.max(0, round2(received - others)) : bill.pending;
     setApplied((a) => ({ ...a, [bill.ref]: String(Math.min(bill.pending, room) || '') }));
@@ -262,6 +282,11 @@ export default function ReceiptForm({ entry, onCancel, onSaved, onChanged }) {
     <form className="rc" onSubmit={submit} noValidate>
       <section className="rc-form" aria-labelledby={id('title')}>
         <h1 id={id('title')}>{current ? 'Edit' : 'Create'} Receipt</h1>
+        {auto && (
+          <p className="rc-hint">
+            Recording a payment against invoice <b>{auto}</b>. Change <b>Amount Received</b> to what came in now; whatever is left stays owed on the invoice.
+          </p>
+        )}
 
         {row('party', 'Customer', true, <Combo id={id('party')} value={values.party} options={customers} onChange={chooseCustomer} search invalid={bad('party')} />)}
         {row('number', 'Voucher Number', false, <input id={id('number')} value={values.number} maxLength={40} autoComplete="off" onChange={(e) => set('number')(e.target.value)} />)}
@@ -287,7 +312,12 @@ export default function ReceiptForm({ entry, onCancel, onSaved, onChanged }) {
             autoComplete="off"
             value={values.amount}
             onFocus={(e) => e.target.select()}
-            onChange={(e) => set('amount')(decimal(e.target.value))}
+            onChange={(e) => {
+              const text = decimal(e.target.value);
+              set('amount')(text);
+              const bill = auto && invoices.find((b) => b.ref === auto);
+              if (bill) setApplied({ [auto]: String(Math.min(Number(text) || 0, bill.pending) || '') });
+            }}
           />,
         )}
         {row('date', 'Date', true, <DateField id={id('date')} value={values.date} onChange={set('date')} />)}
@@ -323,7 +353,7 @@ export default function ReceiptForm({ entry, onCancel, onSaved, onChanged }) {
       <section className="rc-invoices" aria-labelledby={id('unpaid')}>
         <header>
           <h2 id={id('unpaid')}>Unpaid Invoices</h2>
-          <button type="button" onClick={() => setApplied({})}>
+          <button type="button" onClick={() => { setAuto(null); setApplied({}); }}>
             Clear All Applied Amounts
           </button>
         </header>
@@ -365,7 +395,10 @@ export default function ReceiptForm({ entry, onCancel, onSaved, onChanged }) {
                           aria-label={`Amount applied to ${b.ref}`}
                           className={(Number(applied[b.ref]) || 0) > b.pending + 0.005 ? 'bad' : ''}
                           value={applied[b.ref] ?? ''}
-                          onChange={(e) => setApplied((a) => ({ ...a, [b.ref]: decimal(e.target.value) }))}
+                          onChange={(e) => {
+                            setAuto(null);
+                            setApplied((a) => ({ ...a, [b.ref]: decimal(e.target.value) }));
+                          }}
                         />
                       </td>
                     </tr>

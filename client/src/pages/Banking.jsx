@@ -16,7 +16,7 @@ const TABS = [
 
 // A statement that has not been looked at is simply "not synced": nothing of it is in TallyPrime.
 const CHIP = {
-  review: { tone: 'not_synced', text: 'NOT SYNCED' },
+  review: { tone: 'not_synced', text: 'Not synced' },
   approved: { tone: 'approved', text: 'APPROVED' },
   posted: { tone: 'posted', text: 'POSTED' },
   error: { tone: 'error', text: 'ERROR' },
@@ -180,10 +180,10 @@ export default function BankingToTally() {
             <table className="en-ctable bk-table">
               <thead>
                 <tr>
-                  <th>SRC</th>
-                  <th>FILENAME</th>
-                  <th>CAPTURED</th>
-                  <th>STATUS</th>
+                  <th>Src</th>
+                  <th>Filename</th>
+                  <th>Captured</th>
+                  <th>Status</th>
                   <th aria-label="Open" />
                 </tr>
               </thead>

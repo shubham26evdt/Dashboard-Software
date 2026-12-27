@@ -8,7 +8,7 @@
 .stk-top {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 
@@ -16,25 +16,25 @@
   flex: 1 1 260px;
   max-width: 536px;
   min-width: 200px;
-  height: 50px;
+  height: 40px;
   padding: 0 15px;
-  border-color: #d3d7e2;
-  border-radius: 5px;
+  border-color: #d3d9da;
+  border-radius: 8px;
 }
 
 .stk-top .sl-search:focus-within {
-  border-color: #3d8ee8;
-  box-shadow: 0 0 0 1px #3d8ee8;
+  border-color: var(--brand-500);
+  box-shadow: 0 0 0 1px var(--brand-500);
 }
 
 .stk-top .sl-search input {
-  font-size: 18px;
-  color: #2a3150;
+  font-size: 14px;
+  color: #1f373d;
 }
 
 .stk-top .sl-search input::placeholder,
 .stk-top .date-range input::placeholder {
-  color: #c3c7d2;
+  color: #6c8084;
 }
 
 .stk-top .date-range {
@@ -42,14 +42,14 @@
   max-width: 468px;
   width: auto;
   min-width: 260px;
-  height: 50px;
+  height: 40px;
   padding: 0 16px;
-  border-color: #d3d7e2;
-  border-radius: 5px;
+  border-color: #d3d9da;
+  border-radius: 8px;
 }
 
 .stk-top .date-range input {
-  font-size: 18px;
+  font-size: 14px;
 }
 
 .stk-actions {
@@ -64,25 +64,25 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 50px;
-  padding: 0 28px;
+  height: 40px;
+  padding: 0 18px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 8px;
   font: inherit;
-  font-size: 21px;
+  font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .stk-add {
-  background: #4a5ddf;
+  background: var(--brand-500);
   color: #fff;
-  box-shadow: 0 3px 8px rgba(74, 93, 223, 0.25);
+  box-shadow: 0 3px 8px rgba(10, 124, 142, 0.25);
 }
 
 .stk-add:hover {
-  background: #3a4dd0;
+  background: var(--brand-700);
 }
 
 .stk-top .export-excel {
@@ -99,9 +99,9 @@
 .stk-filters {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
   flex-wrap: wrap;
-  margin: 16px 0 32px;
+  margin: 14px 0 18px;
 }
 
 .stk-filters > * {
@@ -113,13 +113,13 @@
 .stk-field {
   width: 100%;
   height: 40px;
-  border: 1px solid #d3d7e2;
-  border-radius: 4px;
+  border: 1px solid #d3d9da;
+  border-radius: 8px;
   background: #fff;
   font: inherit;
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 400;
-  color: #3a3f55;
+  color: #374345;
 }
 
 .stk-filters .select-box select {
@@ -127,14 +127,14 @@
 }
 
 .stk-select.empty select {
-  color: #b9bdc9;
+  color: #6c8084;
 }
 
 .stk-filters .select-box select:focus-visible,
 .stk-field:focus-visible {
   outline: 0;
-  border-color: #3d8ee8;
-  box-shadow: 0 0 0 1px #3d8ee8;
+  border-color: var(--brand-500);
+  box-shadow: 0 0 0 1px var(--brand-500);
 }
 
 .stk-multi {
@@ -145,7 +145,7 @@
   display: block;
   padding: 0 34px 0 14px;
   overflow: hidden;
-  color: #b9bdc9;
+  color: #6c8084;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -153,7 +153,7 @@
 }
 
 .stk-field.has {
-  color: #3a3f55;
+  color: #374345;
 }
 
 .stk-clear {
@@ -168,13 +168,13 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #6b7080;
+  color: #6a7375;
   transform: translateY(-50%);
   cursor: pointer;
 }
 
 .stk-clear:hover {
-  background: #eceef5;
+  background: #ebeff0;
 }
 
 .stk-menu {
@@ -187,9 +187,9 @@
   padding: 6px;
   overflow-y: auto;
   background: #fff;
-  border: 1px solid #d3d7e2;
+  border: 1px solid #d3d9da;
   border-radius: 6px;
-  box-shadow: 0 10px 26px rgba(20, 28, 70, 0.16);
+  box-shadow: 0 10px 26px rgba(2, 38, 45, 0.16);
 }
 
 .stk-menu label {
@@ -197,39 +197,39 @@
   align-items: center;
   gap: 10px;
   padding: 9px 10px;
-  border-radius: 4px;
-  font-size: 15px;
-  color: #3a3f55;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: #374345;
   cursor: pointer;
 }
 
 .stk-menu label:hover {
-  background: #eef4fd;
+  background: #eff5f6;
 }
 
 .stk-menu input {
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: #2c3a91;
+  accent-color: #014f5c;
 }
 
 .stk-menu p {
   margin: 0;
   padding: 10px;
-  color: #8a8fa0;
+  color: #5f7378;
   font-size: 14px;
 }
 
 /* the table: the navy Sales table, a size up */
 .stk-table thead th {
-  padding: 22px 20px;
-  font-size: 14.5px;
+  padding: 13px 16px;
+  font-size: 12px;
 }
 
 .stk-table td {
-  padding: 21px 20px;
-  font-size: 15px;
+  padding: 14px 16px;
+  font-size: 13.5px;
 }
 
 .stk-table td.wrap {
@@ -246,7 +246,7 @@
 }
 
 .stk-table tr.stk-own:focus-visible {
-  outline: 2px solid #3f5af0;
+  outline: 2px solid var(--brand-500);
   outline-offset: -2px;
 }
 
@@ -255,19 +255,18 @@
   margin-left: 9px;
   padding: 2px 8px;
   border: 1px solid #e7c98a;
-  border-radius: 3px;
+  border-radius: 8px;
   background: #fff8e8;
   color: #9a6200;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
   vertical-align: 2px;
 }
 
 .stk-note {
   margin: 12px 2px 0;
-  color: #8a8fa0;
+  color: #5f7378;
   font-size: 13px;
 }
 

@@ -5,12 +5,12 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 // visually hidden table with the same numbers for screen readers.
 
 export const SERIES = {
-  teal: '#0d9488', // receivables, collections, payments
-  indigo: '#4f5bd5', // payables, sales, purchases
+  primary: '#0f4e5c', // receivables, collections, payments
+  second: '#3a9bb0', // payables, sales, purchases
 };
 
-const GRID = '#eceef3';
-const AXIS_TEXT = '#6b7184';
+const GRID = '#ecefee';
+const AXIS_TEXT = '#6a7473';
 const FONT = 12.5;
 
 function useWidth() {
@@ -121,7 +121,7 @@ function Axes({ frame, width, labels, xAt, yFormat }) {
           </text>
         </g>
       ))}
-      {labels.map((l, i) => (
+      {labels.map((l, i) => (width - pad.left) / labels.length < 30 && (labels.length - 1 - i) % 2 ? null : (
         <text key={`${l}-${i}`} x={xAt(i)} y={pad.top + plotH + 20} textAnchor="middle" fontSize={FONT} fill={AXIS_TEXT}>
           {l}
         </text>
@@ -165,7 +165,7 @@ export function LineChart({ data, series, height = 280, area = false, yFormat = 
             );
           })}
           {hover != null && (
-            <line x1={xAt(hover)} x2={xAt(hover)} y1={pad.top} y2={pad.top + plotH} stroke="#c9cdd8" strokeWidth="1" pointerEvents="none" />
+            <line x1={xAt(hover)} x2={xAt(hover)} y1={pad.top} y2={pad.top + plotH} stroke="#c9cfce" strokeWidth="1" pointerEvents="none" />
           )}
           <rect x={pad.left} y={pad.top} width={plotW} height={plotH} fill="transparent" />
         </svg>
@@ -209,7 +209,7 @@ export function ColumnChart({ data, series, height = 280, yFormat = compactInr, 
     <div className="chart" ref={ref} style={{ height }}>
       {width > 0 && (
         <svg width={width} height={height} role="img" aria-label={caption} onMouseLeave={() => setHover(null)}>
-          {hover != null && <rect x={pad.left + band * hover} y={pad.top} width={band} height={plotH} fill="#f4f5f9" />}
+          {hover != null && <rect x={pad.left + band * hover} y={pad.top} width={band} height={plotH} fill="#f4f6f6" />}
           <Axes frame={frame} width={width} labels={data.map((d) => d.label)} xAt={xAt} yFormat={yFormat} />
           {data.map((d, i) => (
             <g key={d.key ?? i}>

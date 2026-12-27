@@ -38,7 +38,7 @@ const RANGES = [
   { value: '6', label: 'Past 6 months' },
   { value: '3', label: 'Past 3 months' },
 ];
-const TIMELINE_COLORS = { overdue: '#e5483d', week: '#f28c28', month: '#f2b01e', later: '#25a55f' };
+const TIMELINE_COLORS = { overdue: '#dc4a2b', week: '#ee8a4c', month: '#f0b64a', later: '#3a9bb0' };
 
 function Stat({ tone, label, value, children }) {
   return (
@@ -119,15 +119,15 @@ export function Payables({ params }) {
           </div>
           <Legend
             items={[
-              { label: 'Receivables (AR)', color: SERIES.teal, value: formatRupees(position.receivables) },
-              { label: 'Payables (AP)', color: SERIES.indigo, value: formatRupees(position.payables) },
+              { label: 'Receivables (AR)', color: SERIES.primary, value: formatRupees(position.receivables) },
+              { label: 'Payables (AP)', color: SERIES.second, value: formatRupees(position.payables) },
             ]}
           />
           <ColumnChart
             data={months}
             series={[
-              { key: 'receivables', label: 'Receivables (AR)', color: SERIES.teal },
-              { key: 'payables', label: 'Payables (AP)', color: SERIES.indigo },
+              { key: 'receivables', label: 'Receivables (AR)', color: SERIES.primary },
+              { key: 'payables', label: 'Payables (AP)', color: SERIES.second },
             ]}
             height={250}
             valueFormat={(v) => formatRupees(Math.round(v))}
@@ -180,11 +180,11 @@ export function Payables({ params }) {
           <table className="sl-table">
             <thead>
               <tr>
-                <SortTh label="SUPPLIER" sortKey="party" sort={sort} onSort={setSort} defaultDir="asc" />
-                <SortTh label="OPEN BILLS" sortKey="bills" sort={sort} onSort={setSort} className="num" />
-                <SortTh label="PAYABLE" sortKey="payable" sort={sort} onSort={setSort} className="num" />
-                <SortTh label="OVERDUE" sortKey="overdue" sort={sort} onSort={setSort} className="num" />
-                <SortTh label="OLDEST DUE DATE" sortKey="oldestDue" sort={sort} onSort={setSort} defaultDir="asc" />
+                <SortTh label="Supplier" sortKey="party" sort={sort} onSort={setSort} defaultDir="asc" />
+                <SortTh label="Open bills" sortKey="bills" sort={sort} onSort={setSort} className="num" />
+                <SortTh label="Payable" sortKey="payable" sort={sort} onSort={setSort} className="num" />
+                <SortTh label="Overdue" sortKey="overdue" sort={sort} onSort={setSort} className="num" />
+                <SortTh label="Oldest due date" sortKey="oldestDue" sort={sort} onSort={setSort} defaultDir="asc" />
               </tr>
             </thead>
             <tbody>
@@ -313,13 +313,13 @@ export function PurchaseBills({ params }) {
           <table className="sl-table bl-table">
             <thead>
               <tr>
-                <SortTh label="BILL" sortKey="date" sort={sort} onSort={setSort} />
-                <th>PAYMENT NO#</th>
-                <SortTh label="VENDOR NAME" sortKey="party" sort={sort} onSort={setSort} defaultDir="asc" />
-                <SortTh label="DUE" sortKey="dueDate" sort={sort} onSort={setSort} />
-                <SortTh label="AMOUNT" sortKey="amount" sort={sort} onSort={setSort} className="num" />
-                <SortTh label="BALANCE" sortKey="balance" sort={sort} onSort={setSort} className="num" />
-                <th>STATUS</th>
+                <SortTh label="Bill" sortKey="date" sort={sort} onSort={setSort} />
+                <th>Payment no#</th>
+                <SortTh label="Vendor name" sortKey="party" sort={sort} onSort={setSort} defaultDir="asc" />
+                <SortTh label="Due" sortKey="dueDate" sort={sort} onSort={setSort} />
+                <SortTh label="Amount" sortKey="amount" sort={sort} onSort={setSort} className="num" />
+                <SortTh label="Balance" sortKey="balance" sort={sort} onSort={setSort} className="num" />
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -428,12 +428,12 @@ export function PaymentsMade({ params }) {
           <table className="sl-table pd-table">
             <thead>
               <tr>
-                <th>DATE</th>
-                <th>PAYMENT NO</th>
-                <th>BILL NO</th>
-                <th>VENDOR NAME</th>
-                <th>AMOUNT</th>
-                <th>SHARE</th>
+                <th>Date</th>
+                <th>Payment no</th>
+                <th>Bill no</th>
+                <th>Vendor name</th>
+                <th>Amount</th>
+                <th>Share</th>
               </tr>
             </thead>
             <tbody>
@@ -522,13 +522,13 @@ export function DebitNotes({ params }) {
             <table className="sl-table dn-table">
               <thead>
                 <tr>
-                  <SortTh label="DATE" sortKey="date" sort={sort} onSort={setSort} />
-                  <th>DEBIT NOTE#</th>
-                  <th>VENDOR NAME</th>
-                  <th>TOTAL</th>
-                  <SortTh label="BALANCE" sortKey="balance" sort={sort} onSort={setSort} />
-                  <th>STATUS</th>
-                  <th>REFERENCE NO.</th>
+                  <SortTh label="Date" sortKey="date" sort={sort} onSort={setSort} />
+                  <th>Debit note#</th>
+                  <th>Vendor name</th>
+                  <th>Total</th>
+                  <SortTh label="Balance" sortKey="balance" sort={sort} onSort={setSort} />
+                  <th>Status</th>
+                  <th>Reference no.</th>
                 </tr>
               </thead>
               <tbody>

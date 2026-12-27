@@ -1,7 +1,7 @@
 /*
  * The Create Ledger panel. Measured from the design picture, which was captured at 125% scaling,
  * so the sizes here are the picture's pixels divided by 1.25. It deliberately keeps the picture's
- * blue (#3766fe) rather than the app's button colour.
+ * blue (var(--brand-500)) rather than the app's button colour.
  */
 .modal-overlay:has(> .ledger-drawer) {
   display: flex;
@@ -66,7 +66,7 @@
 }
 
 .ld-icon.gear { color: #aeaeae; }
-.ld-icon.gear[aria-pressed='true'] { color: #3766fe; }
+.ld-icon.gear[aria-pressed='true'] { color: var(--brand-500); }
 .ld-icon.close { color: #595959; }
 .ld-icon:hover { background: #f5f5f5; }
 
@@ -99,7 +99,7 @@
   margin: 0;
   padding: 0 11px;
   border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  border-radius: 8px;
   outline: none;
   background: #fff;
   color: #595959;
@@ -113,8 +113,8 @@
 .ld-input::-webkit-calendar-picker-indicator { display: none !important; }
 
 .modal.ledger-drawer .ld-input:focus {
-  border-color: #3766fe;
-  box-shadow: 0 0 0 2px rgba(55, 102, 254, 0.2);
+  border-color: var(--brand-500);
+  box-shadow: 0 0 0 2px rgba(1, 135, 155, 0.2);
 }
 
 .modal.ledger-drawer .ld-input.bad { border-color: #ff4d4f; }
@@ -141,14 +141,14 @@
 .ld-err {
   display: block;
   margin-top: 3px;
-  color: #ff4d4f;
+  color: #c62f2f;
   font-size: 12px;
 }
 
 .ld-notice {
   margin: 14px 0 0;
   padding: 9px 11px;
-  border-radius: 4px;
+  border-radius: 8px;
   background: #fffbe6;
   color: #614700;
   font-size: 12.5px;
@@ -169,14 +169,14 @@
   height: 41.6px;
   margin-top: 20.6px;
   border: 0;
-  border-radius: 4px;
-  background: #3766fe;
+  border-radius: 8px;
+  background: var(--brand-500);
   color: #fff;
   font: 700 14px 'Segoe UI', system-ui, sans-serif;
   cursor: pointer;
 }
 
-.ld-submit:hover:not(:disabled) { background: #2d55e0; }
+.ld-submit:hover:not(:disabled) { background: #067486; }
 .ld-submit:disabled { opacity: 0.65; cursor: default; }
 
 .ld-delete {

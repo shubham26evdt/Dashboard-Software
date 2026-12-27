@@ -258,11 +258,11 @@ export default function StatementReview({ statement, onClose, onChanged, onDone 
               <thead>
                 <tr>
                   <th className="c" aria-label="Post this line" />
-                  <th>DATE</th>
-                  <th>NARRATION</th>
-                  <th className="r">WITHDRAWAL</th>
-                  <th className="r">DEPOSIT</th>
-                  <th>LEDGER</th>
+                  <th>Date</th>
+                  <th>Narration</th>
+                  <th className="r">Withdrawal</th>
+                  <th className="r">Deposit</th>
+                  <th>Ledger</th>
                 </tr>
               </thead>
               <tbody>

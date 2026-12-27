@@ -24,15 +24,15 @@
 
 .adv-head h2 {
   margin: 0;
-  color: #111a45;
+  color: #01242b;
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .adv-head p {
   margin: 3px 0 0;
-  color: #6b7184;
+  color: #6a7476;
   font-size: 14px;
 }
 
@@ -45,14 +45,14 @@
   padding: 0;
   border: 0;
   border-radius: 10px;
-  background: #f1f2f5;
-  color: #4b5163;
+  background: #f1f2f2;
+  color: #4a5456;
   cursor: pointer;
 }
 
 .adv-back-btn:hover {
-  background: #e5e7ed;
-  color: #1c2130;
+  background: #e5e8e8;
+  color: #1b2426;
 }
 
 .adv-head .modal-close {
@@ -76,7 +76,7 @@
   padding: 6px 0;
   border: 0;
   background: none;
-  color: #1c2130;
+  color: #1b2426;
   font: inherit;
   font-size: 18px;
   font-weight: 500;
@@ -93,7 +93,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #2b3040;
+  color: #2a3335;
   font-size: 16px;
   font-weight: 500;
 }
@@ -104,13 +104,13 @@
 }
 
 .adv-label.plain {
-  color: #3b4150;
+  color: #3b4345;
 }
 
 .adv-help {
   display: inline-grid;
   place-items: center;
-  color: #4b5163;
+  color: #4a5456;
   cursor: help;
 }
 
@@ -124,10 +124,10 @@
   width: 100%;
   height: 44px;
   padding: 0 44px 0 15px;
-  border: 1px solid #d9dce4;
+  border: 1px solid #d9ddde;
   border-radius: 6px;
   background: #fff;
-  color: #3b4150;
+  color: #3b4345;
   font: inherit;
   font-size: 16px;
   appearance: none;
@@ -135,7 +135,7 @@
 }
 
 .adv-select select:focus {
-  border-color: #3f5af0;
+  border-color: var(--brand-500);
   outline: none;
 }
 
@@ -143,21 +143,21 @@
   position: absolute;
   top: 50%;
   right: 14px;
-  color: #4b5163;
+  color: #4a5456;
   pointer-events: none;
   transform: translateY(-50%);
 }
 
 .adv-select.disabled select {
   background: #f6f7f9;
-  color: #9aa0b0;
+  color: #99a2a4;
   cursor: not-allowed;
 }
 
 .adv-rule {
   margin: 22px 0;
   border: 0;
-  border-top: 2px solid #e3e5eb;
+  border-top: 2px solid #e3e6e6;
 }
 
 .adv-row {
@@ -175,7 +175,7 @@
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: #c4c8d3;
+  background: #c4cacb;
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -193,7 +193,7 @@
 }
 
 .adv-switch.on {
-  background: #1f8bf4;
+  background: #2a9aae;
 }
 
 .adv-switch.on span {
@@ -211,7 +211,7 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  color: #3b4150;
+  color: #3b4345;
   font-size: 16px;
   cursor: pointer;
 }
@@ -230,13 +230,13 @@
   flex: none;
   width: 22px;
   height: 22px;
-  border: 1.5px solid #b9bdc9;
+  border: 1.5px solid #b8bfc0;
   border-radius: 50%;
   background: #fff;
 }
 
 .adv-radio.on .dot {
-  border-color: #1f8bf4;
+  border-color: #2a9aae;
 }
 
 .adv-radio.on .dot::after {
@@ -244,16 +244,16 @@
   position: absolute;
   inset: 4px;
   border-radius: 50%;
-  background: #1f8bf4;
+  background: #2a9aae;
 }
 
 .adv-radio input:focus-visible + .dot {
-  outline: 2px solid #3f5af0;
+  outline: 2px solid var(--brand-500);
   outline-offset: 2px;
 }
 
 .adv-radio.disabled {
-  color: #9aa0b0;
+  color: #99a2a4;
   cursor: not-allowed;
 }
 
@@ -264,14 +264,14 @@
   gap: 8px;
   min-height: 44px;
   padding: 6px 8px;
-  border: 1px solid #d9dce4;
+  border: 1px solid #d9ddde;
   border-radius: 6px;
   background: #fff;
   cursor: text;
 }
 
 .adv-chips:focus-within {
-  border-color: #3f5af0;
+  border-color: var(--brand-500);
 }
 
 .adv-chips.disabled {
@@ -284,10 +284,10 @@
   align-items: center;
   gap: 6px;
   padding: 5px 9px;
-  border: 1px solid #e3e5eb;
-  border-radius: 4px;
-  background: #f1f2f5;
-  color: #3b4150;
+  border: 1px solid #e3e6e6;
+  border-radius: 8px;
+  background: #f1f2f2;
+  color: #3b4345;
   font-size: 16px;
 }
 
@@ -297,7 +297,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: #6b7184;
+  color: #6a7476;
   cursor: pointer;
 }
 
@@ -312,7 +312,7 @@
   padding: 0 4px;
   border: 0;
   background: none;
-  color: #1c2130;
+  color: #1b2426;
   font: inherit;
   font-size: 16px;
 }
@@ -322,7 +322,7 @@
 }
 
 .adv-note {
-  color: #6b7184;
+  color: #6a7476;
   font-size: 12.5px;
   line-height: 1.45;
 }
@@ -351,7 +351,7 @@
   justify-content: flex-end;
   gap: 12px;
   padding: 14px 24px 16px;
-  border-top: 1px solid #eceef2;
+  border-top: 1px solid #eceeee;
   background: #fff;
 }
 
@@ -363,10 +363,10 @@
   height: 46px;
   min-width: 86px;
   padding: 0 22px;
-  border: 1px solid #d9dce4;
+  border: 1px solid #d9ddde;
   border-radius: 10px;
   background: #fff;
-  color: #111a45;
+  color: #01242b;
   font: inherit;
   font-size: 16px;
   font-weight: 700;
@@ -374,18 +374,18 @@
 }
 
 .adv-btn:hover:not(:disabled) {
-  border-color: #b8bdd2;
+  border-color: #b5c1c3;
 }
 
 .adv-btn.primary {
-  border-color: #3f5af0;
-  background: #3f5af0;
+  border-color: var(--brand-500);
+  background: var(--brand-500);
   color: #fff;
-  box-shadow: 0 4px 10px rgba(63, 90, 240, 0.28);
+  box-shadow: 0 4px 10px rgba(3, 116, 133, 0.22);
 }
 
 .adv-btn.primary:hover:not(:disabled) {
-  background: #2f49dc;
+  background: var(--brand-700);
 }
 
 .adv-btn:disabled {
@@ -401,13 +401,13 @@
 }
 
 .contacts-modal .reminder-summary p {
-  color: #4b5163;
+  color: #4a5456;
   font-size: 13px;
   font-weight: 500;
 }
 
 .contacts-modal .reminder-summary small {
-  color: #8a92a8;
+  color: #5a7177;
   font-size: 12px;
 }
 
@@ -417,17 +417,16 @@
   gap: 8px;
   margin-top: 16px;
   padding: 13px 14px;
-  border: 1px solid #e3e5eb;
+  border: 1px solid #e3e6e6;
   border-radius: 8px;
-  background: #f7f8fb;
+  background: #f7f8f8;
 }
 
 .sched-head {
-  color: #111a45;
+  color: #01242b;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .sched-list {
@@ -443,7 +442,7 @@
   grid-template-columns: minmax(150px, 0.9fr) 1.3fr;
   gap: 12px;
   padding: 8px 0;
-  border-top: 1px solid #e8eaf0;
+  border-top: 1px solid #e8ebeb;
 }
 
 .sched-list li:first-child {
@@ -460,7 +459,7 @@
   gap: 2px;
   min-width: 0;
   font-size: 13.5px;
-  color: #2b3040;
+  color: #2a3335;
 }
 
 .sched-date b {
@@ -469,7 +468,7 @@
 
 .sched-date em,
 .sched-what small {
-  color: #6b7184;
+  color: #6a7476;
   font-size: 12px;
   font-style: normal;
 }
@@ -484,7 +483,7 @@
 
 .sched-empty {
   margin: 0;
-  color: #4b5163;
+  color: #4a5456;
   font-size: 13.5px;
   line-height: 1.5;
 }
@@ -494,7 +493,7 @@
   padding: 2px 0;
   border: 0;
   background: none;
-  color: #3f5af0;
+  color: var(--brand-500);
   font: inherit;
   font-size: 13px;
   font-weight: 700;

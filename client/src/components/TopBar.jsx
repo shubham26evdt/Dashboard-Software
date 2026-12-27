@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Check, ChevronDown, Loader2, Menu, TriangleAlert, UploadCloud, UserPlus, Users, X } from 'lucide-react';
-import { getMissingContacts, navigate, sendPendingToTally, triggerSync, useLiveData, useToast } from '../lib.js';
+import { getMissingContacts, navigate, sendPendingToTally, timeAgo, triggerSync, useLiveData, useNow, useToast } from '../lib.js';
 import { useAuth } from '../auth.jsx';
 import { MenuItem, Popover, Toast } from './ui.jsx';
 import { ContactsModal, Modal, ModalHeader } from './SendModals.jsx';
+import { CommandSearch } from './Sidebar.jsx';
 import '../topbar.css';
 
 /**
@@ -60,10 +61,11 @@ export default function TopBar({ status, onStatus, onMenu }) {
     }
   }
 
+  const now = useNow(5000);
   let syncLabel = 'Connecting…';
   let syncTone = 'wait';
   if (connected) {
-    syncLabel = 'Synced';
+    syncLabel = `Synced ${timeAgo(status.lastSyncAt, now)}`;
     syncTone = 'on';
   } else if (status?.lastError) {
     syncLabel = 'Offline';
@@ -75,6 +77,10 @@ export default function TopBar({ status, onStatus, onMenu }) {
       <button type="button" className="tb-hamburger" onClick={onMenu} aria-label="Open menu">
         <Menu size={20} />
       </button>
+      <a className="tb-brand" href="#/dashboard" aria-label="Tally Dashboard, home">
+        <img src="/favicon.svg" alt="" width="34" height="34" />
+        <span>Tally Dashboard</span>
+      </a>
       <Popover
         align="left"
         className="tb-menu company-menu"
@@ -132,6 +138,7 @@ export default function TopBar({ status, onStatus, onMenu }) {
       )}
 
       <div className="tb-spacer" />
+      <CommandSearch />
 
       {contactsAllowed && (
         <button type="button" className="tb-btn primary" onClick={() => setModal({ type: 'missing' })}>

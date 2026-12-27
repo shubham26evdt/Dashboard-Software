@@ -1,9 +1,9 @@
 /* ------------------------------------------- Sales: Invoices & Receipts */
 .sales-page {
-  --sl-navy: #2c3a91;
-  --sl-line: #e3e5ec;
+  --sl-navy: var(--brand-500);
+  --sl-line: #e2e6e7;
   padding-top: 18px;
-  color: #3a3f55;
+  color: #374345;
 }
 
 /* filters row */
@@ -28,13 +28,13 @@
   height: 43px;
   padding: 0 13px;
   background: #fff;
-  border: 1px solid #c9ccd6;
-  border-radius: 5px;
-  color: #1a1f45;
+  border: 1px solid #c8cecf;
+  border-radius: 10px;
+  color: #05282f;
 }
 
 .sl-search:focus-within {
-  border-color: #6b7bd8;
+  border-color: #4091a1;
 }
 
 .sl-search input {
@@ -47,7 +47,7 @@
 }
 
 .sl-search input::placeholder {
-  color: #9b9fae;
+  color: #6c8084;
 }
 
 .sl-field {
@@ -59,7 +59,7 @@
 .sl-field > span {
   font-size: 11px;
   font-weight: 500;
-  color: #5b6075;
+  color: #586466;
 }
 
 .date-range {
@@ -71,13 +71,13 @@
   height: 33px;
   padding: 0 11px 0 8px;
   background: #fff;
-  border: 1px solid #d9dbe3;
-  border-radius: 3.5px;
-  color: #9b9fae;
+  border: 1px solid #d8dcdd;
+  border-radius: 9px;
+  color: #6c8084;
 }
 
 .date-range:focus-within {
-  border-color: #6b7bd8;
+  border-color: #4091a1;
 }
 
 .date-range input {
@@ -86,36 +86,36 @@
   border: 0;
   outline: 0;
   font-size: 14px;
-  color: #3a3f55;
+  color: #374345;
   text-align: center;
   background: transparent;
 }
 
 .date-range input::placeholder {
-  color: #aeb2bf;
+  color: #6c8084;
 }
 
 .date-range .tilde {
-  color: #8a8fa0;
+  color: #5f7378;
 }
 
 .date-icon {
   flex-shrink: 0;
-  color: #6b7080;
+  color: #6a7375;
 }
 
 .sl-select select {
   width: 156px;
   height: 33px;
-  border-radius: 3.5px;
-  border-color: #d9dbe3;
+  border-radius: 9px;
+  border-color: #d8dcdd;
   font-size: 14px;
-  color: #3a3f55;
+  color: #374345;
 }
 
 .sl-select select:invalid,
 .sl-select select option[value=''] {
-  color: #aeb2bf;
+  color: #6c8084;
 }
 
 /* tabs + actions */
@@ -125,7 +125,7 @@
   align-items: flex-end;
   gap: 13px;
   flex-wrap: wrap;
-  border-bottom: 1px solid #e6e7ee;
+  border-bottom: 1px solid #e5e8e8;
   margin-bottom: 16px;
 }
 
@@ -144,12 +144,13 @@
   background: none;
   font-size: 15px;
   font-weight: 500;
-  color: #3a3f55;
+  color: #374345;
 }
 
 .sl-tabs button.on {
-  color: #3d8ee8;
-  border-bottom-color: #3d8ee8;
+  color: var(--brand-500);
+  border-bottom-color: var(--brand-500);
+  font-weight: 700;
 }
 
 .sl-actions {
@@ -163,11 +164,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 41px;
+  height: 40px;
   padding: 0 16px;
   border: 0;
-  border-radius: 3.5px;
-  font-size: 17px;
+  border-radius: 9px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -178,39 +179,40 @@
 }
 
 .sl-btn-navy:hover:not(:disabled) {
-  background: #24307c;
+  background: var(--brand-700);
 }
 
 .sl-btn-light {
-  background: #dce8fb;
-  color: #1f2433;
+  background: #deeaec;
+  color: #1e2729;
   font-weight: 700;
 }
 
 .sl-btn-light:hover:not(:disabled) {
-  background: #cddff9;
+  background: #d0e1e4;
 }
 
 .export-excel {
   margin-left: auto;
-  font-size: 20px;
-  height: 43px;
-  box-shadow: 0 2px 6px rgba(44, 58, 145, 0.12);
+  font-size: 14px;
+  height: 40px;
+  box-shadow: 0 2px 6px rgba(1, 79, 92, 0.12);
 }
 
 .sl-title {
   margin: 8px 0 15px;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 600;
   letter-spacing: 0.01em;
-  color: #1b1f2e;
+  color: #192224;
 }
 
 /* table */
 .sl-table-wrap {
   overflow-x: auto;
   background: #fff;
-  border-radius: 3.5px 3.5px 0 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .sl-table {
@@ -220,9 +222,10 @@
 }
 
 .sl-table thead th {
-  padding: 15px 11px;
-  background: var(--sl-navy);
-  color: #fff;
+  padding: 13px 14px;
+  background: var(--th-bg);
+  border-bottom: 1px solid var(--border);
+  color: var(--th-ink);
   font-size: 12px;
   font-weight: 700;
   text-align: left;
@@ -236,10 +239,10 @@
 }
 
 .sl-table td {
-  padding: 15px 11px;
-  border-bottom: 1px solid #ebecf1;
+  padding: 13px 14px;
+  border-bottom: 1px solid #eaeded;
   font-weight: 500;
-  color: #3a3f55;
+  color: #374345;
   white-space: nowrap;
   vertical-align: middle;
 }
@@ -261,16 +264,25 @@
 }
 
 .sl-table tbody tr:hover td {
-  background: #e6f4fd;
+  background: #ecf3f4;
 }
 
 .sl-table tbody tr.selected td {
-  background: #f2f5ff;
+  background: #f1f7f8;
+}
+
+.inst-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #5f777d;
+  white-space: nowrap;
 }
 
 .sl-table td.empty {
   text-align: center;
-  color: #8a8fa0;
+  color: #5f7378;
   padding: 30px;
 }
 
@@ -302,17 +314,17 @@
   border: 0;
   border-radius: 5px;
   background: none;
-  color: #9b5cf6;
+  color: var(--brand-500);
 }
 
 .funnel:hover,
 .funnel.active {
-  background: rgba(255, 255, 255, 0.14);
-  color: #c4a5ff;
+  background: var(--brand-100);
+  color: var(--brand-500);
 }
 
 .th-filter .popover {
-  color: #262d55;
+  color: #14363d;
   font-weight: 600;
   text-transform: none;
 }
@@ -324,7 +336,7 @@
   align-items: flex-start;
   padding: 3.5px 8px;
   border: 1px solid;
-  border-radius: 2.5px;
+  border-radius: 7px;
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -335,11 +347,11 @@
 }
 
 button.status-box:hover {
-  box-shadow: 0 2px 8px rgba(17, 22, 38, 0.12);
+  box-shadow: 0 2px 8px rgba(24, 33, 35, 0.12);
 }
 
 button.status-box:focus-visible {
-  outline: 2px solid #3f5af0;
+  outline: 2px solid var(--brand-500);
   outline-offset: 2px;
 }
 
@@ -348,19 +360,19 @@ button.status-box:focus-visible {
 }
 
 .status-box.overdue {
-  color: #f0302a;
+  color: #b42323;
   border-color: #f8b4b4;
   background: #ffeaea;
 }
 
 .status-box.due {
-  color: #c27c0e;
+  color: #8f5a06;
   border-color: #f2d39d;
   background: #fffaf0;
 }
 
 .status-box.paid {
-  color: #11905f;
+  color: #18794e;
   border-color: #9fdcc2;
   background: #f2fbf7;
 }
@@ -386,7 +398,7 @@ button.status-box:focus-visible {
 
 .send-icons button:hover {
   background: #fff;
-  box-shadow: 0 1px 4px rgba(17, 22, 38, 0.12);
+  box-shadow: 0 1px 4px rgba(24, 33, 35, 0.12);
 }
 
 .party-link {
@@ -404,15 +416,15 @@ button.status-box:focus-visible {
   width: 100%;
   padding: 11px;
   border: 0;
-  border-top: 1px solid #ebecf1;
-  background: #fafbff;
+  border-top: 1px solid #eaeded;
+  background: #fafcfc;
   color: var(--sl-navy);
   font-weight: 700;
 }
 
 .sl-empty {
   padding: 39px 20px;
-  border: 1px dashed #cfd3e2;
+  border: 1px dashed #cdd6d8;
   border-radius: 6.5px;
   background: #fff;
   text-align: center;
@@ -420,12 +432,12 @@ button.status-box:focus-visible {
 
 .sl-empty strong {
   font-size: 15px;
-  color: #1b1f2e;
+  color: #192224;
 }
 
 .sl-empty p {
   margin-top: 6.5px;
-  color: #6b7080;
+  color: #6a7375;
 }
 
 @media (max-width: 1000px) {
@@ -454,7 +466,6 @@ button.status-box:focus-visible {
 .lg-table thead th {
   padding: 13px 8px;
   font-size: 12px;
-  text-transform: uppercase;
 }
 
 .lg-table thead th.lg-name {
@@ -468,12 +479,12 @@ button.status-box:focus-visible {
 
 .lg-table .lg-name {
   min-width: 197px;
-  border-right: 1px solid #d3d6e1;
+  border-right: 1px solid #d2d8d9;
   white-space: normal;
 }
 
 .lg-table thead .lg-name {
-  border-right-color: rgba(255, 255, 255, 0.35);
+  border-right-color: var(--border);
 }
 
 .lg-table .party-link {
@@ -507,8 +518,8 @@ button.status-box:focus-visible {
   height: 33px;
   padding: 0 11px;
   border: 0;
-  border-radius: 2.5px;
-  background: #1e90ff;
+  border-radius: 7px;
+  background: var(--brand-500);
   color: #fff;
   font: inherit;
   font-size: 14px;
@@ -527,11 +538,11 @@ button.status-box:focus-visible {
 
 .lg-btn.lg-btn-wa:hover:not(:disabled) {
   background: #fff;
-  box-shadow: 0 1px 4px rgba(17, 22, 38, 0.12);
+  box-shadow: 0 1px 4px rgba(24, 33, 35, 0.12);
 }
 
 .lg-btn:hover:not(:disabled) {
-  background: #0f7ee8;
+  background: #158ea2;
 }
 
 .lg-btn:disabled {
@@ -540,7 +551,7 @@ button.status-box:focus-visible {
 }
 
 .lg-btn:focus-visible {
-  outline: 2px solid #1b2566;
+  outline: 2px solid #02353d;
   outline-offset: 2px;
 }
 
@@ -557,7 +568,7 @@ button.status-box:focus-visible {
 /* Invoices: the Export button and its menu (Excel / PDF / Export all invoices). */
 .sl-btn-export {
   gap: 14px;
-  color: #2f86e6;
+  color: var(--brand-500);
 }
 
 .sl-btn-export .caret {
@@ -576,13 +587,12 @@ button.status-box:focus-visible {
 
 .export-pop .menu-item {
   padding: 13px 17px;
-  border-bottom: 1px solid #e7e8ec;
+  border-bottom: 1px solid #e7e9e9;
   border-radius: 0;
-  color: #5f6470;
+  color: #5f6667;
   font-size: 13.5px;
   font-weight: 500;
   letter-spacing: 0.2px;
-  text-transform: uppercase;
 }
 
 .export-pop .menu-item:last-child {
@@ -590,8 +600,8 @@ button.status-box:focus-visible {
 }
 
 .export-pop .menu-item:hover {
-  background: #f4f6fa;
-  color: #1f2433;
+  background: #f4f6f6;
+  color: #1e2729;
 }
 
 /* numbers line up on the right (Stock Items, Purchases) */
@@ -616,9 +626,8 @@ button.status-box:focus-visible {
   background: #fdecee;
   color: #b3121d;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .sl-check {
@@ -626,7 +635,7 @@ button.status-box:focus-visible {
   align-items: center;
   gap: 7px;
   margin-top: 16px;
-  color: #3a3f55;
+  color: #374345;
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;

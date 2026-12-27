@@ -173,6 +173,7 @@ app.get('/api/invoices/detail', async (req, res) => {
     const detail = await fetchInvoiceDetail(invoice.voucherNumber || invoice.number, invoice.date);
     res.json({
       invoice,
+      asOf: snapshot.fetchedAt, // when the balance and payments were read from TallyPrime
       company: snapshot.companyInfo ?? { name: snapshot.company, address: [], state: '', pincode: '', gstin: '' },
       detail,
     });

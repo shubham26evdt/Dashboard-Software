@@ -73,8 +73,8 @@ export default function CashBank() {
               <table className="sl-table cb-table">
                 <thead>
                   <tr>
-                    <th>ACCOUNT</th>
-                    <th className="num">BALANCE</th>
+                    <th>Account</th>
+                    <th className="num">Balance</th>
                   </tr>
                 </thead>
                 <tbody>

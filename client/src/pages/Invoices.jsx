@@ -17,6 +17,7 @@ import { invoiceMessage, pdfName, SendModalHost } from '../components/SendModals
 import { downloadXlsx, printPdf } from '../exportFiles.js';
 import { InvoiceEntriesTable, useEntryList } from './Entries.jsx';
 import Fab from '../components/Fab.jsx';
+import Instalments from '../components/Instalments.jsx';
 import { useAuth } from '../auth.jsx';
 import '../sales.css';
 
@@ -26,8 +27,8 @@ const STATUSES = [
   { id: 'paid', label: 'Paid' },
 ];
 const PAGE = 50;
-const EXPORT_HEAD = ['Date', 'Invoice no.', 'Customer', 'Group', 'Amount', 'Due date', 'Balance due', 'Status'];
-const NUMERIC_COLUMNS = [4, 6];
+const EXPORT_HEAD = ['Date', 'Invoice no.', 'Customer', 'Group', 'Amount', 'Paid', 'Due date', 'Balance due', 'Status'];
+const NUMERIC_COLUMNS = [4, 5, 7];
 
 /** `initialTab`: Create Entries > Invoice opens on "Created Invoice"; Sales > Invoices opens on the Tally invoices. */
 export default function Invoices({ params, initialTab = 'invoices' }) {
@@ -139,14 +140,14 @@ export default function Invoices({ params, initialTab = 'invoices' }) {
     const ticked = rows.filter((r) => selected.has(r.number));
     const list = kind === 'all' ? sortRows(data.invoices, sort) : ticked.length ? ticked : rows;
     if (!list.length) return showToast('Nothing to export', 'red');
-    const table = list.map((r) => [formatTallyDay(r.date), r.number, r.party, r.group, Number(r.amount) || 0, formatTallyDay(r.dueDate), Number(r.balance) || 0, statusText(r)]);
+    const table = list.map((r) => [formatTallyDay(r.date), r.number, r.party, r.group, Number(r.amount) || 0, Number(r.paid) || 0, formatTallyDay(r.dueDate), Number(r.balance) || 0, statusText(r)]);
     const count = `${list.length} invoice${list.length === 1 ? '' : 's'}`;
 
     if (kind === 'pdf') {
       const total = (i) => formatAmount(table.reduce((n, r) => n + r[i], 0));
       const ok = printPdf({
         title: `Invoices - ${data.company}`,
-        subtitle: `${count}  |  Amount ${total(4)}  |  Balance due ${total(6)}`,
+        subtitle: `${count}  |  Amount ${total(4)}  |  Paid ${total(5)}  |  Balance due ${total(7)}`,
         head: EXPORT_HEAD,
         rows: table.map((r) => r.map((c, i) => (NUMERIC_COLUMNS.includes(i) ? formatAmount(c) : c))),
         numeric: NUMERIC_COLUMNS,
@@ -188,7 +189,7 @@ export default function Invoices({ params, initialTab = 'invoices' }) {
       <div className="sl-tabs-row">
         <div className="sl-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'invoices'} className={tab === 'invoices' ? 'on' : ''} onClick={() => setTab('invoices')}>
-            INVOICES
+            Invoices
           </button>
           <button type="button" role="tab" aria-selected={tab === 'created'} className={`created${tab === 'created' ? ' on' : ''}`} onClick={() => setTab('created')}>
             Created Invoice <Filter size={16} />
@@ -239,15 +240,15 @@ export default function Invoices({ params, initialTab = 'invoices' }) {
                 <th className="col-check">
                   <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all invoices" />
                 </th>
-                <SortTh label="DATE" sortKey="date" sort={sort} onSort={setSort} />
-                <th>INV. NO.</th>
-                <th>CUSTOMER NAME</th>
-                <SortTh label="AMOUNT" sortKey="amount" sort={sort} onSort={setSort} />
-                <SortTh label="DUE DATE" sortKey="dueDate" sort={sort} onSort={setSort} />
-                <SortTh label="BALANCE DUE" sortKey="balance" sort={sort} onSort={setSort} />
+                <SortTh label="Date" sortKey="date" sort={sort} onSort={setSort} />
+                <th>Inv. no.</th>
+                <th>Customer name</th>
+                <SortTh label="Amount" sortKey="amount" sort={sort} onSort={setSort} />
+                <SortTh label="Due date" sortKey="dueDate" sort={sort} onSort={setSort} />
+                <SortTh label="Balance due" sortKey="balance" sort={sort} onSort={setSort} />
                 <th>
                   <span className="th-filter">
-                    STATUS
+                    Status
                     <Popover
                       align="left"
                       trigger={({ toggle }) => (
@@ -275,7 +276,7 @@ export default function Invoices({ params, initialTab = 'invoices' }) {
                     </Popover>
                   </span>
                 </th>
-                <th>SEND INVOICE</th>
+                <th>Send invoice</th>
               </tr>
             </thead>
             <tbody>
@@ -289,7 +290,10 @@ export default function Invoices({ params, initialTab = 'invoices' }) {
                   <td className="wrap">{inv.party}</td>
                   <td>{formatAmount(inv.amount)}</td>
                   <td>{formatTallyDay(inv.dueDate)}</td>
-                  <td>{formatAmount(inv.balance)}</td>
+                  <td>
+                    {formatAmount(inv.balance)}
+                    <Instalments invoice={inv} />
+                  </td>
                   <td>
                     <StatusBox invoice={inv} onOpen={() => setModal({ type: 'viewer', number: inv.number })} />
                   </td>
@@ -338,10 +342,10 @@ function statusText(inv) {
 function StatusBox({ invoice, onOpen }) {
   const [title, sub] =
     invoice.status === 'paid'
-      ? ['PAID', 'in full']
+      ? ['Paid', 'in full']
       : invoice.status === 'overdue'
-        ? ['OVERDUE', `by ${invoice.overdueDays} days`]
-        : ['DUE', invoice.overdueDays === 0 ? 'today' : `in ${-invoice.overdueDays} days`];
+        ? ['Overdue', `by ${invoice.overdueDays} days`]
+        : ['Due', invoice.overdueDays === 0 ? 'today' : `in ${-invoice.overdueDays} days`];
   return (
     <button type="button" className={`status-box ${invoice.status}`} onClick={onOpen} title={`View invoice ${invoice.number}`}>
       {title}
