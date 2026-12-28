@@ -314,6 +314,9 @@ function salesHeader(v) {
   );
 }
 
+/** As in the real TallyPrime: on a receipt or payment typed there, the party field is the cash or bank account. */
+const partyField = (v) => (!v.imported && /^(Receipt|Payment)$/.test(v.type) ? (v.mode === 'Cash' && v.type === 'Receipt' ? 'Cash' : 'Main Current Account') : v.party);
+
 function voucherCollection(request, b) {
   const from = tag(request, 'SVFROMDATE');
   const to = tag(request, 'SVTODATE');
@@ -333,7 +336,7 @@ function voucherCollection(request, b) {
         `     <VOUCHERTYPENAME TYPE="String">${esc(v.type)}</VOUCHERTYPENAME>\r\n` +
         `     <VOUCHERNUMBER TYPE="String">${esc(v.number)}</VOUCHERNUMBER>\r\n` +
         (v.reference ? `     <REFERENCE TYPE="String">${esc(v.reference)}</REFERENCE>\r\n` : '') +
-        `     <PARTYLEDGERNAME TYPE="String">${esc(v.party)}</PARTYLEDGERNAME>\r\n` +
+        `     <PARTYLEDGERNAME TYPE="String">${esc(partyField(v))}</PARTYLEDGERNAME>\r\n` +
         `     <AMOUNT TYPE="Amount">${amt(v.amount)}</AMOUNT>\r\n` +
         (v.cancelled ? '     <ISCANCELLED TYPE="Logical">Yes</ISCANCELLED>\r\n' : '') +
         (v.optional ? '     <ISOPTIONAL TYPE="Logical">Yes</ISOPTIONAL>\r\n' : '') +

@@ -72,6 +72,8 @@ function health(s) {
   if (s.tally.reachable === false) return { ok: false, reason: s.tally.error || 'TallyPrime is not answering.' };
   if (s.dashboard.status === 'error') return { ok: false, reason: s.dashboard.error };
   if (s.dashboard.status !== 'connected' || s.tally.reachable === null) return { ok: false, reason: 'Connecting...', wait: true };
+  // Just linked: the dashboard has not read TallyPrime since, and its last word is still that this connector was missing.
+  if (!s.server.connected && !s.server.lastSyncAt && (!s.server.lastError || /^The Tally Connector is not connected/.test(s.server.lastError))) return { ok: false, wait: true, reason: 'Linked to the dashboard. Waiting for it to read TallyPrime for the first time (this can take a minute).' };
   if (s.server.lastError && !s.server.connected && !s.server.lastSyncAt) return { ok: false, reason: `The dashboard could not read TallyPrime yet: ${s.server.lastError}` };
   const every = s.settings.autoSync ? `The dashboard reads TallyPrime every ${s.settings.intervalMinutes} minute${s.settings.intervalMinutes === 1 ? '' : 's'}.` : 'Auto Sync is off: the dashboard reads TallyPrime only when you press "Manually Sync Now".';
   // TallyPrime does one thing at a time: while it is busy (or a message box is waiting there) it stays quiet for a while. That is not a break.

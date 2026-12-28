@@ -125,9 +125,11 @@ export function buildCollections(snapshot) {
 
 // --------------------------------------------------------------- Invoices
 
+const billKey = (party, ref) => `${party}\n${ref}`; // two customers can have a bill of the same number
+
 /**
  * What was paid against each invoice, in the order it was paid: the receipts (and credit notes) that settle a
- * bill of the invoice's number, each with the part of it that went to that bill. One receipt can pay several
+ * bill of that customer with the invoice's number, each with the part of it that went to that bill. One receipt can pay several
  * invoices, and several receipts can pay one: that is how a bill is paid in instalments.
  */
 function paymentsByBill(snapshot) {
@@ -137,8 +139,9 @@ function paymentsByBill(snapshot) {
     if (!kind) continue;
     for (const a of v.allocations ?? []) {
       if (!/agst/i.test(a.type) || !(a.amount > 0)) continue;
-      if (!byRef.has(a.ref)) byRef.set(a.ref, []);
-      byRef.get(a.ref).push({ date: v.date, number: v.number, kind, mode: kind === 'Receipt' ? (MODE_LABELS[v.mode.toLowerCase()] ?? v.mode) : '', amount: round2(a.amount) });
+      const key = billKey(a.party ?? v.party, a.ref);
+      if (!byRef.has(key)) byRef.set(key, []);
+      byRef.get(key).push({ date: v.date, number: v.number, kind, mode: kind === 'Receipt' ? (MODE_LABELS[v.mode.toLowerCase()] ?? v.mode) : '', amount: round2(a.amount) });
     }
   }
   for (const list of byRef.values()) list.sort((x, y) => (x.date ?? '').localeCompare(y.date ?? '') || String(x.number).localeCompare(String(y.number), undefined, { numeric: true }));
@@ -185,7 +188,7 @@ export function buildInvoices(snapshot) {
       // vouchers go, and `earlier` is the rest (paid before the history TallyPrime is asked for, or adjusted there).
       // A bill older than that history only knows what is still owed, so it shows no payments.
       const known = !inv.older;
-      const list = known ? (payments.get(inv.number) ?? []) : [];
+      const list = known ? (payments.get(billKey(inv.party, inv.number)) ?? []) : [];
       const paid = known ? Math.max(0, round2(inv.amount - inv.balance)) : 0;
       const earlier = Math.max(0, round2(paid - sum(list, (p) => p.amount)));
       const { older, ...rest } = inv;

@@ -135,10 +135,6 @@ export function parseCashBankLedgers(envelope) {
     .filter((l) => l.name);
 }
 
-/**
- * Vouchers with their party bill allocations (invoice refs, credit period)
- * and, for receipts, the payment mode from the bank allocation.
- */
 const isYes = (node) => /^yes$/i.test(textOf(node).trim());
 
 /**
@@ -151,22 +147,46 @@ const ledgerEntriesOf = (v) => {
   return all.length ? all : asArray(v['LEDGERENTRIES.LIST']);
 };
 
+/**
+ * Who a voucher is with, and the ledger lines that are theirs. For a receipt or payment TallyPrime's own
+ * PARTYLEDGERNAME is the account the money went into or came from ("Cash", the bank), so the customer or supplier
+ * is read from the other side: the credit lines of a receipt, the debit lines of a payment (one receipt can hold
+ * several customers; the voucher is then listed under the first, and each bill keeps its own customer).
+ */
+function partyOf(v, entries) {
+  const named = textOf(v.PARTYLEDGERNAME);
+  const type = textOf(v.VOUCHERTYPENAME) || v['@VCHTYPE'] || '';
+  const side = /^receipt/i.test(type) ? 1 : /^payment/i.test(type) ? -1 : 0; // credit is positive in Tally
+  const theirs = side ? entries.filter((e) => parseAmount(e.AMOUNT) * side > 0) : [];
+  if (!theirs.length) return { party: named, lines: entries.filter((e) => textOf(e.LEDGERNAME) === named) };
+  const has = (test) => theirs.find(test);
+  const main =
+    has((e) => textOf(e.LEDGERNAME) === named) ??
+    has((e) => asArray(e['BILLALLOCATIONS.LIST']).some((a) => textOf(a.BILLTYPE))) ??
+    has((e) => isYes(e.ISPARTYLEDGER)) ??
+    theirs[0];
+  return { party: textOf(main.LEDGERNAME), lines: [main, ...theirs.filter((e) => e !== main)] };
+}
+
+/**
+ * Vouchers with their party bill allocations (invoice refs, credit period)
+ * and, for receipts, the payment mode from the bank allocation.
+ */
 export function parseVouchers(envelope) {
   // A cancelled voucher stays in Tally's books with its number, and an optional one is waiting there to be
   // made regular: neither counts for anything.
   return findAll(envelope, 'VOUCHER').filter((v) => !isYes(v.ISCANCELLED) && !isYes(v.ISOPTIONAL)).map((v) => {
-    const party = textOf(v.PARTYLEDGERNAME);
     const entries = ledgerEntriesOf(v);
-    const partyEntry = entries.find((e) => textOf(e.LEDGERNAME) === party);
-    const allocations = asArray(partyEntry?.['BILLALLOCATIONS.LIST'])
-      .map((a) => ({ ref: textOf(a.NAME), amount: Math.abs(parseAmount(a.AMOUNT)), type: textOf(a.BILLTYPE) }))
+    const { party, lines: partyLines } = partyOf(v, entries);
+    const allocations = partyLines
+      .flatMap((e) => asArray(e['BILLALLOCATIONS.LIST']).map((a) => ({ ref: textOf(a.NAME), party: textOf(e.LEDGERNAME), amount: Math.abs(parseAmount(a.AMOUNT)), type: textOf(a.BILLTYPE) })))
       .filter((a) => a.ref);
-    const creditPeriod = textOf(asArray(partyEntry?.['BILLALLOCATIONS.LIST'])[0]?.BILLCREDITPERIOD);
+    const creditPeriod = textOf(asArray(partyLines[0]?.['BILLALLOCATIONS.LIST'])[0]?.BILLCREDITPERIOD);
     const days = parseInt(creditPeriod, 10);
 
     let mode = '';
     for (const e of entries) {
-      if (e === partyEntry) continue;
+      if (partyLines.includes(e)) continue;
       const tx = textOf(asArray(e['BANKALLOCATIONS.LIST'])[0]?.TRANSACTIONTYPE);
       if (tx) mode = tx;
       else if (!mode && /^cash$/i.test(textOf(e.LEDGERNAME))) mode = 'Cash';
@@ -270,7 +290,7 @@ export function parseCompanyInfo(envelope, name) {
   return {
     name: c['@NAME'] ?? textOf(c.NAME),
     address: lines(c['ADDRESS.LIST']?.ADDRESS),
-    state: textOf(c.STATENAME),
+    state: textOf(c.STATENAME).replace(/^\W*Not Applicable$/i, ''), // what TallyPrime says when none was chosen
     pincode: textOf(c.PINCODE),
     gstin: textOf(c.GSTREGISTRATIONNUMBER),
   };
